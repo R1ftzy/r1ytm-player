@@ -18,6 +18,13 @@
     return {
       get: k => run('readonly', s => s.get(k)),
       set: (k, v) => run('readwrite', s => s.put(v, k)),
+      // the whole database gone (Misc > Remove all r1ytm data): closed first, so nothing holds it open
+      wipe: () => (dbp || Promise.resolve(null)).then(db => db && db.close(), () => {}).then(() => new Promise(res => {
+        dbp = Promise.reject(new Error('wiped'));
+        dbp.catch(() => {});
+        const r = indexedDB.deleteDatabase('r1ytm');
+        r.onsuccess = r.onerror = r.onblocked = () => res();
+      })),
     };
   })();
 

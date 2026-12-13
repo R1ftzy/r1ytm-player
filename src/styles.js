@@ -25,6 +25,10 @@
     ytmusic-app-layout > #content {
       transition: opacity ${FADE_IN_MS}ms ease-out;
     }
+    /* the player page open: the page behind doesn't scroll. YTM locks it (overflow: hidden on body) only at the end of
+       its own slide from the bottom; for the other sides r1ytm runs its own animation instead, so YTM never did, and
+       the wheel scrolled the hidden page */
+    html.am-player-open body { overflow: hidden !important; }
     /* opening: page fades out on the slow soft curve */
     html.am-player-open ytmusic-app-layout > [slot="content"],
     html.am-player-open ytmusic-app-layout > #content {

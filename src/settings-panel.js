@@ -4,9 +4,9 @@
   const ZEN_ENDS = [['None', 0], ['.', 1], [',', 2]];
   const SETTINGS = [
     { group: 'Bar & menus', sub: 'Transparency', key: 'barAlpha', label: 'Bar opacity', min: 0, max: 90, step: 1, def: 28, unit: '%',
-      css: v => ['--am-bar-a', v / 100], scope: '.am-bar, .am-fly' },
+      css: v => ['--am-bar-a', v / 100], scope: '.am-bar, .am-fly, .am-vis-glass' },
     { group: 'Bar & menus', sub: 'Transparency', key: 'barBlur', label: 'Bar blur', min: 0, max: 60, step: 1, def: 28, unit: 'px',
-      css: v => ['--am-bar-blur', v + 'px'], scope: '.am-bar, .am-fly' },
+      css: v => ['--am-bar-blur', v + 'px'], scope: '.am-bar, .am-fly, .am-vis-glass' },
     { group: 'Bar & menus', sub: 'Transparency', key: 'menuAlpha', label: 'Menu opacity', min: 30, max: 98, step: 1, def: 72, unit: '%',
       css: v => ['--am-menu-a', v / 100], scope: '.am-menu' },
     { group: 'Bar & menus', sub: 'Transparency', key: 'menuBlur', label: 'Menu blur', min: 0, max: 80, step: 1, def: 40, unit: 'px',
@@ -47,10 +47,51 @@
     // page (themes.js), so no group here
     { key: 'anim', type: 'toggle', label: 'Animations', min: 0, max: 1, def: 1 },
     { key: 'animSpeed', min: 50, max: 300, def: 100 },
+    // audio.js: the equalizer's pad and spatial sound, shown on the Sound page (no group here). change: import / reset
+    { key: 'eqOn', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'eqX', min: -5, max: 5, def: 0, change: () => applySound() },
+    { key: 'eqY', min: -5, max: 5, def: 0, change: () => applySound() },
+    { key: 'eqFocus', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'spatialOn', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'spatialWidth', min: 0, max: 100, def: 50, change: () => applySound() },
+    { key: 'spatialRoom', min: 0, max: 100, def: 20, change: () => applySound() },
+    // ai.js: AI songs (shown on its own page). aiMode: 0 off, 1 mark, 2 skip, 3 hide
+    { key: 'aiMode', min: 0, max: 3, def: 1, change: () => { aiNowKey = ''; aiScanAll(); aiLoadLists(); } },
+    { key: 'aiListMusic', min: 0, max: 1, def: 1, change: () => { aiScanAll(); aiLoadLists(); } },
+    { key: 'aiListAis', min: 0, max: 1, def: 0, change: () => { aiScanAll(); aiLoadLists(); } },
+    // visualiser.js: shown on the Look page (after Animations); its look changes at once (visRedo)
+    { group: 'Look', sub: 'Visualiser', key: 'visualiser', type: 'toggle', label: 'Visualiser', min: 0, max: 1, def: 0,
+      change: () => { applySound(); syncVis(); }, note: () => 'The music as bars growing out of the player bar. Needs animations on' },
+    { group: 'Look', sub: 'Visualiser', key: 'visPlayerOnly', type: 'toggle', label: 'Only on the player page', min: 0, max: 1, def: 0,
+      dep: 'visualiser', change: () => syncVis(), note: () => 'Off: on every page' },
+    { group: 'Look', sub: 'Visualiser', key: 'visStyle', type: 'choice', label: 'Style',
+      options: [['Bars', 0], ['Line', 1], ['Dots', 2], ['Matrix', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visColor', type: 'choice', label: 'Color',
+      options: [['White', 0], ['Album', 1], ['Rainbow', 2], ['Pink', 3], ['Glass', 5], ['Custom', 4]], min: 0, max: 5, def: 0, dep: 'visualiser',
+      change: () => visRedo(), note: () => "Album: a color from the cover of the song playing. Glass: blurred like the bar, with the bar's opacity and blur" },
+    { group: 'Look', sub: 'Visualiser', key: 'visCustom', type: 'color', label: 'Custom color', min: 0, max: 0xffffff, def: 0x22e06b,
+      dep: 'visualiser', change: () => { if (settings.visColor !== 4) { settings.visColor = 4; saveSettings(); } },
+      note: () => 'Picking one switches Color to Custom' },
+    { group: 'Look', sub: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser',
+      note: () => 'Across a full-width bar. A shorter bar shows fewer, the same size' },
+    // its most follows Count (lim): wider than a slot, the bars would overlap
+    { group: 'Look', sub: 'Visualiser', key: 'visWidth', label: 'Width', min: 1, max: 40, step: 1, def: 10, unit: 'px',
+      lim: () => visWidthMax(), dep: () => !!settings.visualiser && settings.visStyle !== 1,
+      note: () => 'Bars and dots, and the size of the Matrix letters. Line has none' },
+    { group: 'Look', sub: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo(), note: () => 'Low notes in the middle, high notes out at both ends' },
+    { group: 'Look', sub: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 50, unit: '%', dep: 'visualiser',
+      note: () => 'Low: the bars jump with every beat. High: they glide' },
+    { group: 'Look', sub: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 46, unit: 'px', dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visOpacity', label: 'Opacity', min: 15, max: 100, step: 5, def: 100, unit: '%',
+      dep: () => !!settings.visualiser && settings.visColor !== 5, note: () => "Glass uses the bar's own opacity and blur" },
     // playback speed (syncSpeed below). Kept in % so the steps stay whole numbers; shown as 1.25×
-    { group: 'Playback', sub: 'Speed', key: 'speed', label: 'Speed', min: 50, max: 200, step: 1, def: 100, unit: '%',
+    { group: 'Sound', sub: 'Speed', key: 'speed', label: 'Speed', min: 50, max: 200, step: 1, def: 100, unit: '%',
       fmt: v => fmtSpeed(v / 100) },
-    { group: 'Playback', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1,
+    { group: 'Sound', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1,
       note: () => 'Off: the pitch goes up and down with the speed (nightcore / slowed)' },
     // Misc, the last category of the panel (see LATE_GROUPS): YouTube Music's header, updates, experimental features.
     // Its cards show in this order (order of first appearance).
@@ -59,6 +100,11 @@
     // changelog.js: the "What's new" popup after an update. An 'action' row is a button, it has no value of its own
     { group: 'Misc', sub: 'Updates', key: 'whatsNew', type: 'toggle', label: "Show what's new after an update", min: 0, max: 1, def: 1,
       note: () => 'A short list of the changes, once per new version' },
+    // tour.js: the feature tour, after an update and on request
+    { group: 'Misc', sub: 'Updates', key: 'tourAuto', type: 'toggle', label: 'Show the tour after updates', min: 0, max: 1, def: 1,
+      note: () => 'Points at what is new, on the page' },
+    { group: 'Misc', sub: 'Updates', key: 'tourOpen', type: 'action', label: 'Take the tour', button: 'Start', min: 0, max: 0, def: 0,
+      run: () => startTour(), note: () => 'Everything r1ytm can do, step by step' },
     { group: 'Misc', sub: 'Updates', key: 'whatsNewOpen', type: 'action', label: "What's new", button: 'Open',
       min: 0, max: 0, def: 0, run: () => openChangelog('all'), note: () => 'Every version so far' },
     // title-links.js: the volume control (shown in Bar & menus, after Behavior)
@@ -71,7 +117,7 @@
       options: [['YouTube', 0], ['YT Music', 1], ['Short', 2], ['Koutube', 3], ['Markdown', 4]], min: 0, max: 4, def: 0,
       note: () => 'YouTube plays in Discord. Koutube: richer preview, third-party' },
     // prompts.js: press "Switch" on YTM's false "Listen on this device?" prompt
-    { group: 'Playback', sub: 'YouTube Music prompts', key: 'autoSwitch', type: 'toggle', label: 'Switch to this device automatically',
+    { group: 'Sound', sub: 'YouTube Music prompts', key: 'autoSwitch', type: 'toggle', label: 'Switch to this device automatically',
       min: 0, max: 1, def: 0, change: () => syncPromptWatch(),
       note: () => 'Answers “Listen on this device?” with Switch. If someone else really uses your account, this stops their music' },
     // backup.js: one file with every setting, to move them to another browser or device
@@ -82,6 +128,10 @@
       min: 0, max: 0, def: 0, run: (b, note) => importSettings(note),
       note: () => { const m = backupMsg; backupMsg = ''; return m || 'Replaces every setting with the ones in the file'; } },
     // vinyl.js
+    // backup.js: every trace of r1ytm on this browser, then a reload
+    { group: 'Misc', sub: 'Your data', key: 'wipeAll', type: 'action', label: 'Remove all r1ytm data', button: 'Remove',
+      min: 0, max: 0, def: 0, run: (b, note) => wipeAll(b, note),
+      note: () => 'Every setting, preset, font, background, shortcut and AI mark on this browser. The page reloads' },
     { group: 'Misc', sub: 'Experimental', key: 'vinyl', type: 'toggle', label: 'Vinyl', min: 0, max: 1, def: 0,
       note: () => 'The art turns into a spinning record, centered on the left edge. Not in video mode or on phones' },
     { group: 'Misc', sub: 'Experimental', key: 'vinylSpin', type: 'choice', label: 'Spin',
@@ -129,7 +179,8 @@
   ];
   // A row's group is its category (a page in the Modern layout); sub splits a category into cards with a small
   // heading. Rows are gathered by group and sub wherever they are in the list, so order only matters inside a card.
-  const LATE_GROUPS = ['Zen', 'Misc'];        // these groups go at the end of the panel, after the look groups
+  const LATE_GROUPS = ['Zen', 'Misc'];
+  const OWN_GROUPS = ['Sound', 'Look'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
   // Better Lyrics (a separate extension) adds its stylesheet links and an empty overlay div to the page on load,
   // whether or not lyrics are shown. Its own scripts are in an isolated world, so the page is all we can see.
   const hasBetterLyrics = () => !!document.querySelector('link[id^="blyrics-style-"], #blyrics-ad-overlay, #blyrics-wrapper');
@@ -344,7 +395,8 @@
 
     const ranges = [], deps = [];
     // a row whose dep is off (or not available) is dimmed
-    const depOff = key => { const d = SETTINGS.find(x => x.key === key); return !settings[key] || !!(d && d.disabled && d.disabled()); };
+    // dep: a setting's key (dimmed while it is off), or a function (dimmed while it gives false)
+    const depOff = key => { if (typeof key === 'function') return !key(); const d = SETTINGS.find(x => x.key === key); return !settings[key] || !!(d && d.disabled && d.disabled()); };
     const showDeps = () => deps.forEach(([row, dep]) => row.classList.toggle('am-set-dim', depOff(dep)));
     const addRow = (s, section) => {
       if (s.type === 'choice') {
@@ -373,6 +425,26 @@
           btns.forEach(([b, v]) => { b.classList.toggle('am-on', cur === v); b.setAttribute('aria-pressed', String(cur === v)); });
           showDeps();
         };
+        show();
+        ranges.push(show);
+        return;
+      }
+      if (s.type === 'color') {                           // a color, kept as a number (0xrrggbb)
+        const row = el('div', 'am-set-row am-set-inline', section);
+        if (s.dep) deps.push([row, s.dep]);
+        const lt = el('div', 'am-set-ltext', row);
+        el('div', 'am-set-label', lt).textContent = s.label;
+        if (s.note) el('div', 'am-set-note', lt).textContent = s.note();
+        const inp = el('input', 'am-set-color', row);
+        inp.type = 'color';
+        inp.setAttribute('aria-label', s.label);
+        const show = () => { inp.value = '#' + (settings[s.key] | 0).toString(16).padStart(6, '0'); showDeps(); };
+        inp.addEventListener('input', () => {
+          settings[s.key] = parseInt(inp.value.slice(1), 16) || 0;
+          saveSettings();
+          if (s.change) s.change();
+          ranges.forEach(f => f());                       // a choice the change moved (Color: Custom) shows it
+        });
         show();
         ranges.push(show);
         return;
@@ -422,16 +494,20 @@
       const val = el('span', 'am-set-val', top);
       const r = el('input', 'am-set-range', row);
       Object.assign(r, { type: 'range', min: s.min, max: s.max, step: s.step });
+      if (s.note) el('div', 'am-set-note', row).textContent = s.note();
+      // lim(): a top that moves with another setting (visualiser Width with Count); the value shown is held under it
       const show = () => {
-        r.value = String(settings[s.key]);
-        val.textContent = s.fmt ? s.fmt(settings[s.key]) : settings[s.key] + s.unit;
-        r.style.setProperty('--p', ((settings[s.key] - s.min) / (s.max - s.min) * 100) + '%');
+        const mx = s.lim ? Math.max(s.min + 1, Math.min(s.max, s.lim())) : s.max, v = Math.min(settings[s.key], mx);
+        if (+r.max !== mx) r.max = mx;
+        r.value = String(v);
+        val.textContent = s.fmt ? s.fmt(v) : v + s.unit;
+        r.style.setProperty('--p', ((v - s.min) / (mx - s.min) * 100) + '%');
       };
       // while dragging: the number follows at once, the look once per frame; saved when let go
       let raf = 0;
       r.addEventListener('input', () => {
         settings[s.key] = +r.value;
-        show();
+        ranges.forEach(f => f());                       // a top that follows this one (lim) moves with it
         if (!raf) raf = requestAnimationFrame(() => { raf = 0; applySettings(); });
       });
       r.addEventListener('change', saveSettings);
@@ -439,7 +515,8 @@
       ranges.push(show);
     };
     let sizeCard = null;
-    const addGroups = list => {
+    // noHead: the rows go on a page another file has just started (Sound, Look), without a heading of their own
+    const addGroups = (list, noHead) => {
       const groups = new Map();                 // group -> sub -> rows, in order of first appearance
       for (const s of list) {
         if (!s.group) continue;
@@ -449,7 +526,7 @@
         subs.get(k).push(s);
       }
       for (const [g, subs] of groups) {
-        el('div', 'am-set-group', p).textContent = g;
+        if (!noHead) el('div', 'am-set-group', p).textContent = g;
         for (const [sub, rows] of subs) {
           if (sub) el('div', 'am-set-subhead', p).textContent = sub;
           const card = el('div', 'am-set-card', p);
@@ -458,7 +535,7 @@
         }
       }
     };
-    addGroups(SETTINGS.filter(s => !LATE_GROUPS.includes(s.group)));
+    addGroups(SETTINGS.filter(s => !LATE_GROUPS.includes(s.group) && !OWN_GROUPS.includes(s.group)));
     // bar layout (full / compact / classic), in the size card
     const lay = el('div', 'am-set-row am-set-inline', sizeCard);
     el('span', 'am-set-label', lay).textContent = 'Bar layout';
@@ -471,7 +548,11 @@
     });
     const showSeg = () => segBtns.forEach(([b, m]) => b.classList.toggle('am-on', layoutNow === m));
     showSeg();
-    buildThemeSettings(p);                         // Look: presets, art (themes.js)
+    buildSoundSettings(p);                         // Sound: equalizer, spatial (audio.js)
+    addGroups(SETTINGS.filter(s => s.group === 'Sound'), true);    // then speed and the prompts
+    buildAiSettings(p);                            // AI songs (ai.js)
+    buildThemeSettings(p);                         // Look: presets, art, animations (themes.js)
+    addGroups(SETTINGS.filter(s => s.group === 'Look'), true);     // then the visualiser
     const lookRefresh = buildLookSettings(p);      // Font + Background groups
     const keysRefresh = buildKeySettings(p);       // Shortcuts (keys.js)
     addGroups(SETTINGS.filter(s => LATE_GROUPS.includes(s.group)));
@@ -500,7 +581,8 @@
       lookRefresh();
       resetKeys();
       keysRefresh();
-      if (settings.setLayout !== wasLayout) rebuildSettings();
+      applySound();
+      rebuildSettings();                           // Sound and Look pages show the defaults too
     });
     // the panel's own layout, between Reset and Done
     const fl = el('div', 'am-set-footlay', foot);
@@ -559,6 +641,8 @@
       e.stopPropagation();
       if (e.key === 'Escape') closeSettings();
     });
+    // a change shows the bar for a moment (auto-hide, autohide.js), so its effect can be seen
+    for (const t of ['input', 'click']) p.addEventListener(t, () => revealBar(settings.autoHideDelay * 1000), true);
     setEl = back;
     done.focus({ preventScroll: true });
   };
@@ -715,6 +799,11 @@
     .am-set-ltext { min-width: 0; }
     .am-set-note { font-size: 11.5px; color: rgb(255 255 255 / .45); margin-top: 2px; }
     .am-set-dim { opacity: .4; pointer-events: none; transition: opacity .2s; }
+    .am-set-color { flex: none; width: 44px; height: 28px; padding: 0; border: 1px solid rgb(255 255 255 / .2); border-radius: 8px;
+      background: none; cursor: pointer; }
+    .am-set-color::-webkit-color-swatch-wrapper { padding: 3px; }
+    .am-set-color::-webkit-color-swatch, .am-set-color::-moz-color-swatch { border: none; border-radius: 5px; }
+    .am-set-btn.am-set-danger { background: #e5484d; color: #fff; }
     .am-set-switch { all: unset; position: relative; flex-shrink: 0; cursor: pointer; width: 40px; height: 24px; border-radius: 12px;
       background: rgb(255 255 255 / .18); transition: background .2s; }
     .am-set-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;

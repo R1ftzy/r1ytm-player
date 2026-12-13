@@ -84,6 +84,9 @@
       m.classList.toggle('am-menu-down', down);           // it slides in from the button's side
     };
     const model = genModel(items, opener);
+    const aiRowIds = settings.aiMode && t.el.closest(AI_ROWS) ? aiIdsOfEl(t.el.closest(AI_ROWS)) : [];
+    const aiIt = aiMenuItem(aiRowIds);                    // ai.js: your own mark for this row's artist
+    if (aiIt) model.groups[model.groups.length - 1].unshift(aiIt);
     const target = menuTarget(t.el);                      // share.js: our "Copy link" first in the first group
     if (target && head) target.img = head.img;
     // Share opens our link popup (share.js); "More" in it runs YTM's own Share item

@@ -2,9 +2,21 @@
   // The version last seen is kept in localStorage ("am-seen-version"). When the script's VERSION (put in by build.mjs
   // from the manifest) is newer, the popup lists every version since then, once, a moment after the page has loaded.
   // Setting "Show what's new after an update" (Misc) turns it off; Misc > What's new opens the whole list any time.
-  // CHANGELOG: newest first. An entry newer than VERSION is the next update, still being made: it shows only in the
+  // CHANGELOG: newest first. v is the manifest version; name (optional) is shown instead, like the manifest's version_name.
+  // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '1.99.0', name: '2.0-pre', date: '2026-12-14', title: '2.0: sound, a visualiser, AI songs and a tour', items: [
+      'Sound (new settings page): an equalizer as one tone pad, warm to bright and mids forward or back, with Flat, Warm, Bright, Vocal and Scoop presets. Spatial sound makes the stereo wider and adds a small room. A limiter keeps it from clipping. Speed and the YouTube Music prompts moved here from Playback',
+      'Visualiser (Look > Visualiser, off by default): the music as bars growing out of the player bar, on any side. Bars, Line, Dots or Matrix; white, the album\'s color, rainbow, pink, glass (blurred like the bar) or your own color; count, width, height, smoothing, glow, from the middle, and only on the player page',
+      'AI songs: songs by known AI artists get a mark, or are skipped or hidden (Off / Mark / Skip / Hide). Mark an artist yourself from any 3-dot menu; "Not AI" always wins. The artist lists are downloaded and matched in your browser. A song you picked yourself is never skipped',
+      'A tour: start from a page of tiles, or run it again from Misc > Updates. Every step is on the real page, so you click and see the change. It shows the bar, layouts, settings, the gradient maker, sound, AI songs and zen (as a preview, nothing is locked)',
+      'Remove all r1ytm data (Misc > Your data): every setting, preset, font, background and mark is removed from this browser',
+      'Gradient maker: Cancel and Apply stay at the bottom of the panel, and Apply lights up once you paint something',
+      'New shortcuts, with no key until you set one: equalizer, spatial sound, visualiser, AI songs mode and the tour',
+      'Fixed: auto-hide kept the bar up while the settings were open, and after you clicked a bar button',
+      'Fixed: with the player page open, the wheel no longer scrolls the page behind it',
+    ] },
     { v: '1.9.10', date: '2026-11-20', title: 'A tidier sidebar for the bar on the left', items: [
       'Left + Compact, in the sidebar: your library list now ends above the bar and scrolls in that space, instead of running behind the bar and the entries under it. Setting: Bar & menus > Size & position > Sidebar list ends above the bar',
       'No more line down the sidebar\'s edge (it showed with a custom background once you scrolled or opened the player). Setting: Hide sidebar edge line',
@@ -148,7 +160,7 @@
     el('div', 'am-set-logo', head).append(ytLogo());
     const ht = el('div', 'am-set-htext', head);
     el('div', 'am-set-title', ht).textContent = "What's new";
-    el('div', 'am-set-sub', ht).textContent = 'r1ytm ' + VERSION;
+    el('div', 'am-set-sub', ht).textContent = 'r1ytm ' + VERSION_NAME;
     const x = el('button', 'am-set-x', head);
     x.title = 'Close';
     x.append(svg(P_CLOSE));
@@ -160,7 +172,7 @@
       for (const e of entries) {
         const box = el('div', 'am-cl-ver', list);
         const top = el('div', 'am-cl-top', box);
-        el('span', 'am-cl-v', top).textContent = e.v;
+        el('span', 'am-cl-v', top).textContent = e.name || e.v;    // name: what people see (1.99.0 is 2.0-pre)
         const next = cmpV(e.v, VERSION) > 0;
         if (next || e.date) el('span', 'am-cl-date', top).textContent = next ? 'Next update' : e.date;
         if (e.title) el('div', 'am-cl-title', box).textContent = e.title;
@@ -224,7 +236,8 @@
     let tries = 0;
     const show = () => {
       // wait while something else covers the page or the tab is in the background (up to about 10 minutes)
-      if (zenEl || setEl || clEl || gmEl || document.hidden) { if (++tries < 300) setTimeout(show, 2000); return; }
+      if (tourDue()) { store.set(SEEN_KEY, VERSION); return; }      // tour.js shows what is new instead
+      if (zenEl || setEl || clEl || gmEl || tourEl || document.hidden) { if (++tries < 300) setTimeout(show, 2000); return; }
       store.set(SEEN_KEY, VERSION);
       openChangelog(entries);
     };

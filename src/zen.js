@@ -109,6 +109,7 @@
   let sleepIdx = 0, sleepAt = 0, sleepTitle = '', sleepSkip = false;
   const inerted = new Set();     // page elements we made inert
   let zenUi = {};                // the live session elements
+  let zenPreview = false;        // opened from the tour: no limit, never saved, the tour stays on top
 
   const readZen = () => { try { return JSON.parse(store.get(ZEN_KEY, 'null')); } catch { return null; } };
   const zenMins = () => {
@@ -238,7 +239,7 @@
   // everything else on the page becomes inert (no clicks, no focus); re-checked every tick for new popups
   const inertPage = () => {
     for (const n of document.body.children) {
-      if (n === zenEl || n.inert || n.tagName === 'SCRIPT' || n.tagName === 'STYLE') continue;
+      if (n === zenEl || n === tourEl || n.inert || n.tagName === 'SCRIPT' || n.tagName === 'STYLE') continue;
       n.inert = true;
       inerted.add(n);
     }
@@ -252,7 +253,16 @@
     fitZen();
   }, delay);
 
+  // in the tour: straight to the session, with no lock and no setup screen (nobody gets locked out by trying it)
+  const openZenPreview = () => {
+    if (zenEl) return;
+    closeMenu();
+    closeSettings();
+    zenPreview = true;
+    startZen(0, Date.now());
+  };
   const openZen = async () => {
+    if (tourEl) { openZenPreview(); return; }
     if (zenEl) return;
     closeMenu();
     closeSettings();
@@ -308,7 +318,7 @@
   const startZen = async (until, start = Date.now()) => {
     zenUntil = until;
     zenStart = start;
-    store.set(ZEN_KEY, JSON.stringify({ until, start }));
+    if (!zenPreview) store.set(ZEN_KEY, JSON.stringify({ until, start }));     // a reload brings it back
     const old = zenEl;
     zenMode = 'on';
     zenShown = '';
@@ -361,7 +371,7 @@
   const closeZen = () => {
     if (!zenEl) return;
     const z = zenEl, wasOn = zenMode === 'on';
-    zenEl = null; zenMode = null; zenUi = {};
+    zenEl = null; zenMode = null; zenUi = {}; zenPreview = false;
     clearTimeout(zenTick);
     sleepIdx = 0; sleepAt = 0;
     html.classList.remove('am-zen-on');
@@ -693,7 +703,7 @@
   // keys: nothing reaches YTM while the overlay is up. Space / K play-pause and Shift+N skips in a session; Escape leaves the setup
   // screen, or the session once it's unlocked; Enter in the minutes box begins.
   const zenKeys = e => {
-    if (!zenEl) return;
+    if (!zenEl || zenPreview && tourEl) return;          // the tour's keys (tour.js): Esc ends both
     e.stopImmediatePropagation();
     if (e.type !== 'keydown') return;
     const inInput = e.target && e.target.tagName === 'INPUT';
@@ -710,7 +720,7 @@
   };
   for (const type of ['keydown', 'keyup', 'keypress']) addEventListener(type, zenKeys, true);
   // keep focus inside
-  const zenFocus = e => { if (zenEl && !zenEl.contains(e.target)) zenEl.focus({ preventScroll: true }); };
+  const zenFocus = e => { if (zenEl && !zenEl.contains(e.target) && !(tourEl && tourEl.contains(e.target))) zenEl.focus({ preventScroll: true }); };
   addEventListener('focusin', zenFocus, true);
   const zenResize = () => fitZen();
   addEventListener('resize', zenResize);
@@ -738,7 +748,7 @@
     .am-zen.am-zen-black .am-zc, .am-zen.am-zen-black .am-zctl { visibility: hidden; }
     /* power: nothing behind zen is styled, laid out or painted (GIF backgrounds, blur, the video's picture...);
        the elements stay in the page, so playback and YTM's state carry on */
-    html.am-zen-on body > :not(.am-zen) { content-visibility: hidden !important; }
+    html.am-zen-on body > :not(.am-zen, .am-tour) { content-visibility: hidden !important; }
 
     .am-zc { position: absolute; left: var(--zx); right: var(--zx); top: 46%; translate: 0 -50%; }
     .am-zl { white-space: nowrap; }

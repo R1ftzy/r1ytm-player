@@ -31,6 +31,9 @@ const SECTIONS = [
   'bar',             // build the bar
   'title-links',     // clickable title / artists / album
   'settings-panel',  // sidebar "r1ytm" entry -> settings panel
+  'audio',           // equalizer (tone pad) and spatial sound
+  'visualiser',      // the music as bars growing out of the player bar
+  'ai',              // AI songs: mark, skip or hide songs by AI artists
   'look',            // custom font + custom background
   'gradient-maker',  // gradient maker
   'bar-position',    // bar at the bottom or the top (in YTM's header / under it)
@@ -38,6 +41,7 @@ const SECTIONS = [
   'vinyl',           // player page art as a spinning record
   'art-circle',      // player page open: bar bounce + blurred art growing in a circle behind the page
   'hqart',           // high-quality art (off by default)
+  'tour',            // the feature tour (before keys and changelog: see tour.js)
   'changelog',       // "What's new" popup after an update
   'backup',          // export / import every setting as one file
   'share',           // copy links (Discord embeds) + the toast note at the bar
@@ -50,13 +54,15 @@ const SECTIONS = [
 ];
 
 // the version (from the manifest) goes into the script as VERSION, for the "What's new" popup (src/changelog.js)
-const { version } = JSON.parse(readFileSync(fileURLToPath(new URL('extension/manifest.json', import.meta.url)), 'utf8'));
+// version_name (optional): what people see, e.g. 2.0-pre for a pre-release; the version stays numbers only
+const { version, version_name: versionName = version } = JSON.parse(readFileSync(fileURLToPath(new URL('extension/manifest.json', import.meta.url)), 'utf8'));
 const PROLOGUE = `// Apple Music-style bar for YouTube Music
 // Browser extension content script (Chrome + Firefox).
 // Injected on https://music.youtube.com/* only.
 (() => {
   'use strict';
   const VERSION = '${version}';
+  const VERSION_NAME = '${versionName}';
 
 `;
 const EPILOGUE = '})();\n';
@@ -109,7 +115,7 @@ for (const [file, text] of outputs) {
   writeFileSync(p(file), text);
   console.log(`wrote    ${file}`);
 }
-console.log(`version  ${version}`);
+console.log(`version  ${version}${versionName !== version ? ` (shown as ${versionName})` : ''}`);
 if (stale) {
   console.error('\nRun: node build.mjs');
   process.exit(1);

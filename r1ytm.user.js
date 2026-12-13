@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         r1ytm
 // @namespace    r1ytm
-// @version      1.9.10
+// @version      1.99.0
 // @description  A floating, Apple Music-style control bar for YouTube Music.
 // @match        https://music.youtube.com/*
 // @grant        none
@@ -14,7 +14,8 @@
 // Injected on https://music.youtube.com/* only.
 (() => {
   'use strict';
-  const VERSION = '1.9.10';
+  const VERSION = '1.99.0';
+  const VERSION_NAME = '2.0-pre';
 
   /* ---------- settings ---------- */
   const PLAYER_PAGE_BAR_SPACE = '88px';          // space the player page keeps free for the bar until it's measured (follows the bar size)
@@ -575,6 +576,7 @@
   // Our own popup with a fixed layout (YTM's wording and icons). Liked songs / album / artist use the bar's hooks;
   // every other item runs the matching item of YTM's own menu, which is opened invisibly for that.
   const MI = {   // [viewBox size, path] — YTM's icons
+    ai: [24, 'M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9L12 2Zm7 11 .9 2.6 2.6.9-2.6.9L19 20l-.9-2.6-2.6-.9 2.6-.9L19 13ZM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8-1.8-.7 1.8-.7L5 15Z'],
     playNext: [24, 'M6 2.86V5H3a1 1 0 00-1 1v12a1 1 0 102 0V7h2v2.137a.5.5 0 00.748.434L13 5.998 6.748 2.426A.5.5 0 006 2.86ZM21 5h-5a1 1 0 100 2h5a1 1 0 100-2Zm0 6H9a1 1 0 000 2h12a1 1 0 000-2Zm0 6H9a1 1 0 000 2h12a1 1 0 000-2Z'],
     addQueue: [24, 'M21 6.998a1 1 0 100-2H9a1 1 0 000 2h12ZM6 21.138a.5.5 0 00.748.434L13 18l-6.252-3.573A.5.5 0 006 14.86V17H4V6a1 1 0 00-2 0v12a1 1 0 001 1h3v2.138Zm15-8.14a1 1 0 000-2H9a1 1 0 000 2h12Zm0 6a1 1 0 000-2h-5a1 1 0 000 2h5Z'],
     playlist: [18, 'M14.25 11.25A.75.75 0 0115 12v1.5h1.5a.75.75 0 010 1.5H15v1.5a.75.75 0 01-1.5 0V15H12a.75.75 0 010-1.5h1.5V12a.75.75 0 01.75-.75Zm-4.5 3H3a.75.75 0 010-1.5h6.75v1.5Zm5.25-6a.75.75 0 010 1.5H3a.75.75 0 010-1.5h12Zm0-4.5a.75.75 0 010 1.5H3a.75.75 0 010-1.5h12Z'],
@@ -830,6 +832,7 @@
           item('dismissQueue', 'Dismiss queue', /dismiss queue|clear queue/i),
         ],
         [
+          settings.aiMode ? aiMenuItem(aiNowIds()) : null,     // ai.js: your own mark for this artist
           item('report', 'Report', /^report/i),
           item('stats', 'Stats for nerds', /stats for nerds/i),
         ],
@@ -1071,6 +1074,9 @@
       m.classList.toggle('am-menu-down', down);           // it slides in from the button's side
     };
     const model = genModel(items, opener);
+    const aiRowIds = settings.aiMode && t.el.closest(AI_ROWS) ? aiIdsOfEl(t.el.closest(AI_ROWS)) : [];
+    const aiIt = aiMenuItem(aiRowIds);                    // ai.js: your own mark for this row's artist
+    if (aiIt) model.groups[model.groups.length - 1].unshift(aiIt);
     const target = menuTarget(t.el);                      // share.js: our "Copy link" first in the first group
     if (target && head) target.img = head.img;
     // Share opens our link popup (share.js); "More" in it runs YTM's own Share item
@@ -1248,6 +1254,10 @@
     ytmusic-app-layout > #content {
       transition: opacity ${FADE_IN_MS}ms ease-out;
     }
+    /* the player page open: the page behind doesn't scroll. YTM locks it (overflow: hidden on body) only at the end of
+       its own slide from the bottom; for the other sides r1ytm runs its own animation instead, so YTM never did, and
+       the wheel scrolled the hidden page */
+    html.am-player-open body { overflow: hidden !important; }
     /* opening: page fades out on the slow soft curve */
     html.am-player-open ytmusic-app-layout > [slot="content"],
     html.am-player-open ytmusic-app-layout > #content {
@@ -2156,9 +2166,9 @@
   const ZEN_ENDS = [['None', 0], ['.', 1], [',', 2]];
   const SETTINGS = [
     { group: 'Bar & menus', sub: 'Transparency', key: 'barAlpha', label: 'Bar opacity', min: 0, max: 90, step: 1, def: 28, unit: '%',
-      css: v => ['--am-bar-a', v / 100], scope: '.am-bar, .am-fly' },
+      css: v => ['--am-bar-a', v / 100], scope: '.am-bar, .am-fly, .am-vis-glass' },
     { group: 'Bar & menus', sub: 'Transparency', key: 'barBlur', label: 'Bar blur', min: 0, max: 60, step: 1, def: 28, unit: 'px',
-      css: v => ['--am-bar-blur', v + 'px'], scope: '.am-bar, .am-fly' },
+      css: v => ['--am-bar-blur', v + 'px'], scope: '.am-bar, .am-fly, .am-vis-glass' },
     { group: 'Bar & menus', sub: 'Transparency', key: 'menuAlpha', label: 'Menu opacity', min: 30, max: 98, step: 1, def: 72, unit: '%',
       css: v => ['--am-menu-a', v / 100], scope: '.am-menu' },
     { group: 'Bar & menus', sub: 'Transparency', key: 'menuBlur', label: 'Menu blur', min: 0, max: 80, step: 1, def: 40, unit: 'px',
@@ -2199,10 +2209,51 @@
     // page (themes.js), so no group here
     { key: 'anim', type: 'toggle', label: 'Animations', min: 0, max: 1, def: 1 },
     { key: 'animSpeed', min: 50, max: 300, def: 100 },
+    // audio.js: the equalizer's pad and spatial sound, shown on the Sound page (no group here). change: import / reset
+    { key: 'eqOn', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'eqX', min: -5, max: 5, def: 0, change: () => applySound() },
+    { key: 'eqY', min: -5, max: 5, def: 0, change: () => applySound() },
+    { key: 'eqFocus', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'spatialOn', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'spatialWidth', min: 0, max: 100, def: 50, change: () => applySound() },
+    { key: 'spatialRoom', min: 0, max: 100, def: 20, change: () => applySound() },
+    // ai.js: AI songs (shown on its own page). aiMode: 0 off, 1 mark, 2 skip, 3 hide
+    { key: 'aiMode', min: 0, max: 3, def: 1, change: () => { aiNowKey = ''; aiScanAll(); aiLoadLists(); } },
+    { key: 'aiListMusic', min: 0, max: 1, def: 1, change: () => { aiScanAll(); aiLoadLists(); } },
+    { key: 'aiListAis', min: 0, max: 1, def: 0, change: () => { aiScanAll(); aiLoadLists(); } },
+    // visualiser.js: shown on the Look page (after Animations); its look changes at once (visRedo)
+    { group: 'Look', sub: 'Visualiser', key: 'visualiser', type: 'toggle', label: 'Visualiser', min: 0, max: 1, def: 0,
+      change: () => { applySound(); syncVis(); }, note: () => 'The music as bars growing out of the player bar. Needs animations on' },
+    { group: 'Look', sub: 'Visualiser', key: 'visPlayerOnly', type: 'toggle', label: 'Only on the player page', min: 0, max: 1, def: 0,
+      dep: 'visualiser', change: () => syncVis(), note: () => 'Off: on every page' },
+    { group: 'Look', sub: 'Visualiser', key: 'visStyle', type: 'choice', label: 'Style',
+      options: [['Bars', 0], ['Line', 1], ['Dots', 2], ['Matrix', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visColor', type: 'choice', label: 'Color',
+      options: [['White', 0], ['Album', 1], ['Rainbow', 2], ['Pink', 3], ['Glass', 5], ['Custom', 4]], min: 0, max: 5, def: 0, dep: 'visualiser',
+      change: () => visRedo(), note: () => "Album: a color from the cover of the song playing. Glass: blurred like the bar, with the bar's opacity and blur" },
+    { group: 'Look', sub: 'Visualiser', key: 'visCustom', type: 'color', label: 'Custom color', min: 0, max: 0xffffff, def: 0x22e06b,
+      dep: 'visualiser', change: () => { if (settings.visColor !== 4) { settings.visColor = 4; saveSettings(); } },
+      note: () => 'Picking one switches Color to Custom' },
+    { group: 'Look', sub: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser',
+      note: () => 'Across a full-width bar. A shorter bar shows fewer, the same size' },
+    // its most follows Count (lim): wider than a slot, the bars would overlap
+    { group: 'Look', sub: 'Visualiser', key: 'visWidth', label: 'Width', min: 1, max: 40, step: 1, def: 10, unit: 'px',
+      lim: () => visWidthMax(), dep: () => !!settings.visualiser && settings.visStyle !== 1,
+      note: () => 'Bars and dots, and the size of the Matrix letters. Line has none' },
+    { group: 'Look', sub: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo(), note: () => 'Low notes in the middle, high notes out at both ends' },
+    { group: 'Look', sub: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 50, unit: '%', dep: 'visualiser',
+      note: () => 'Low: the bars jump with every beat. High: they glide' },
+    { group: 'Look', sub: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 46, unit: 'px', dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visOpacity', label: 'Opacity', min: 15, max: 100, step: 5, def: 100, unit: '%',
+      dep: () => !!settings.visualiser && settings.visColor !== 5, note: () => "Glass uses the bar's own opacity and blur" },
     // playback speed (syncSpeed below). Kept in % so the steps stay whole numbers; shown as 1.25×
-    { group: 'Playback', sub: 'Speed', key: 'speed', label: 'Speed', min: 50, max: 200, step: 1, def: 100, unit: '%',
+    { group: 'Sound', sub: 'Speed', key: 'speed', label: 'Speed', min: 50, max: 200, step: 1, def: 100, unit: '%',
       fmt: v => fmtSpeed(v / 100) },
-    { group: 'Playback', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1,
+    { group: 'Sound', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1,
       note: () => 'Off: the pitch goes up and down with the speed (nightcore / slowed)' },
     // Misc, the last category of the panel (see LATE_GROUPS): YouTube Music's header, updates, experimental features.
     // Its cards show in this order (order of first appearance).
@@ -2211,6 +2262,11 @@
     // changelog.js: the "What's new" popup after an update. An 'action' row is a button, it has no value of its own
     { group: 'Misc', sub: 'Updates', key: 'whatsNew', type: 'toggle', label: "Show what's new after an update", min: 0, max: 1, def: 1,
       note: () => 'A short list of the changes, once per new version' },
+    // tour.js: the feature tour, after an update and on request
+    { group: 'Misc', sub: 'Updates', key: 'tourAuto', type: 'toggle', label: 'Show the tour after updates', min: 0, max: 1, def: 1,
+      note: () => 'Points at what is new, on the page' },
+    { group: 'Misc', sub: 'Updates', key: 'tourOpen', type: 'action', label: 'Take the tour', button: 'Start', min: 0, max: 0, def: 0,
+      run: () => startTour(), note: () => 'Everything r1ytm can do, step by step' },
     { group: 'Misc', sub: 'Updates', key: 'whatsNewOpen', type: 'action', label: "What's new", button: 'Open',
       min: 0, max: 0, def: 0, run: () => openChangelog('all'), note: () => 'Every version so far' },
     // title-links.js: the volume control (shown in Bar & menus, after Behavior)
@@ -2223,7 +2279,7 @@
       options: [['YouTube', 0], ['YT Music', 1], ['Short', 2], ['Koutube', 3], ['Markdown', 4]], min: 0, max: 4, def: 0,
       note: () => 'YouTube plays in Discord. Koutube: richer preview, third-party' },
     // prompts.js: press "Switch" on YTM's false "Listen on this device?" prompt
-    { group: 'Playback', sub: 'YouTube Music prompts', key: 'autoSwitch', type: 'toggle', label: 'Switch to this device automatically',
+    { group: 'Sound', sub: 'YouTube Music prompts', key: 'autoSwitch', type: 'toggle', label: 'Switch to this device automatically',
       min: 0, max: 1, def: 0, change: () => syncPromptWatch(),
       note: () => 'Answers “Listen on this device?” with Switch. If someone else really uses your account, this stops their music' },
     // backup.js: one file with every setting, to move them to another browser or device
@@ -2234,6 +2290,10 @@
       min: 0, max: 0, def: 0, run: (b, note) => importSettings(note),
       note: () => { const m = backupMsg; backupMsg = ''; return m || 'Replaces every setting with the ones in the file'; } },
     // vinyl.js
+    // backup.js: every trace of r1ytm on this browser, then a reload
+    { group: 'Misc', sub: 'Your data', key: 'wipeAll', type: 'action', label: 'Remove all r1ytm data', button: 'Remove',
+      min: 0, max: 0, def: 0, run: (b, note) => wipeAll(b, note),
+      note: () => 'Every setting, preset, font, background, shortcut and AI mark on this browser. The page reloads' },
     { group: 'Misc', sub: 'Experimental', key: 'vinyl', type: 'toggle', label: 'Vinyl', min: 0, max: 1, def: 0,
       note: () => 'The art turns into a spinning record, centered on the left edge. Not in video mode or on phones' },
     { group: 'Misc', sub: 'Experimental', key: 'vinylSpin', type: 'choice', label: 'Spin',
@@ -2281,7 +2341,8 @@
   ];
   // A row's group is its category (a page in the Modern layout); sub splits a category into cards with a small
   // heading. Rows are gathered by group and sub wherever they are in the list, so order only matters inside a card.
-  const LATE_GROUPS = ['Zen', 'Misc'];        // these groups go at the end of the panel, after the look groups
+  const LATE_GROUPS = ['Zen', 'Misc'];
+  const OWN_GROUPS = ['Sound', 'Look'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
   // Better Lyrics (a separate extension) adds its stylesheet links and an empty overlay div to the page on load,
   // whether or not lyrics are shown. Its own scripts are in an isolated world, so the page is all we can see.
   const hasBetterLyrics = () => !!document.querySelector('link[id^="blyrics-style-"], #blyrics-ad-overlay, #blyrics-wrapper');
@@ -2496,7 +2557,8 @@
 
     const ranges = [], deps = [];
     // a row whose dep is off (or not available) is dimmed
-    const depOff = key => { const d = SETTINGS.find(x => x.key === key); return !settings[key] || !!(d && d.disabled && d.disabled()); };
+    // dep: a setting's key (dimmed while it is off), or a function (dimmed while it gives false)
+    const depOff = key => { if (typeof key === 'function') return !key(); const d = SETTINGS.find(x => x.key === key); return !settings[key] || !!(d && d.disabled && d.disabled()); };
     const showDeps = () => deps.forEach(([row, dep]) => row.classList.toggle('am-set-dim', depOff(dep)));
     const addRow = (s, section) => {
       if (s.type === 'choice') {
@@ -2525,6 +2587,26 @@
           btns.forEach(([b, v]) => { b.classList.toggle('am-on', cur === v); b.setAttribute('aria-pressed', String(cur === v)); });
           showDeps();
         };
+        show();
+        ranges.push(show);
+        return;
+      }
+      if (s.type === 'color') {                           // a color, kept as a number (0xrrggbb)
+        const row = el('div', 'am-set-row am-set-inline', section);
+        if (s.dep) deps.push([row, s.dep]);
+        const lt = el('div', 'am-set-ltext', row);
+        el('div', 'am-set-label', lt).textContent = s.label;
+        if (s.note) el('div', 'am-set-note', lt).textContent = s.note();
+        const inp = el('input', 'am-set-color', row);
+        inp.type = 'color';
+        inp.setAttribute('aria-label', s.label);
+        const show = () => { inp.value = '#' + (settings[s.key] | 0).toString(16).padStart(6, '0'); showDeps(); };
+        inp.addEventListener('input', () => {
+          settings[s.key] = parseInt(inp.value.slice(1), 16) || 0;
+          saveSettings();
+          if (s.change) s.change();
+          ranges.forEach(f => f());                       // a choice the change moved (Color: Custom) shows it
+        });
         show();
         ranges.push(show);
         return;
@@ -2574,16 +2656,20 @@
       const val = el('span', 'am-set-val', top);
       const r = el('input', 'am-set-range', row);
       Object.assign(r, { type: 'range', min: s.min, max: s.max, step: s.step });
+      if (s.note) el('div', 'am-set-note', row).textContent = s.note();
+      // lim(): a top that moves with another setting (visualiser Width with Count); the value shown is held under it
       const show = () => {
-        r.value = String(settings[s.key]);
-        val.textContent = s.fmt ? s.fmt(settings[s.key]) : settings[s.key] + s.unit;
-        r.style.setProperty('--p', ((settings[s.key] - s.min) / (s.max - s.min) * 100) + '%');
+        const mx = s.lim ? Math.max(s.min + 1, Math.min(s.max, s.lim())) : s.max, v = Math.min(settings[s.key], mx);
+        if (+r.max !== mx) r.max = mx;
+        r.value = String(v);
+        val.textContent = s.fmt ? s.fmt(v) : v + s.unit;
+        r.style.setProperty('--p', ((v - s.min) / (mx - s.min) * 100) + '%');
       };
       // while dragging: the number follows at once, the look once per frame; saved when let go
       let raf = 0;
       r.addEventListener('input', () => {
         settings[s.key] = +r.value;
-        show();
+        ranges.forEach(f => f());                       // a top that follows this one (lim) moves with it
         if (!raf) raf = requestAnimationFrame(() => { raf = 0; applySettings(); });
       });
       r.addEventListener('change', saveSettings);
@@ -2591,7 +2677,8 @@
       ranges.push(show);
     };
     let sizeCard = null;
-    const addGroups = list => {
+    // noHead: the rows go on a page another file has just started (Sound, Look), without a heading of their own
+    const addGroups = (list, noHead) => {
       const groups = new Map();                 // group -> sub -> rows, in order of first appearance
       for (const s of list) {
         if (!s.group) continue;
@@ -2601,7 +2688,7 @@
         subs.get(k).push(s);
       }
       for (const [g, subs] of groups) {
-        el('div', 'am-set-group', p).textContent = g;
+        if (!noHead) el('div', 'am-set-group', p).textContent = g;
         for (const [sub, rows] of subs) {
           if (sub) el('div', 'am-set-subhead', p).textContent = sub;
           const card = el('div', 'am-set-card', p);
@@ -2610,7 +2697,7 @@
         }
       }
     };
-    addGroups(SETTINGS.filter(s => !LATE_GROUPS.includes(s.group)));
+    addGroups(SETTINGS.filter(s => !LATE_GROUPS.includes(s.group) && !OWN_GROUPS.includes(s.group)));
     // bar layout (full / compact / classic), in the size card
     const lay = el('div', 'am-set-row am-set-inline', sizeCard);
     el('span', 'am-set-label', lay).textContent = 'Bar layout';
@@ -2623,7 +2710,11 @@
     });
     const showSeg = () => segBtns.forEach(([b, m]) => b.classList.toggle('am-on', layoutNow === m));
     showSeg();
-    buildThemeSettings(p);                         // Look: presets, art (themes.js)
+    buildSoundSettings(p);                         // Sound: equalizer, spatial (audio.js)
+    addGroups(SETTINGS.filter(s => s.group === 'Sound'), true);    // then speed and the prompts
+    buildAiSettings(p);                            // AI songs (ai.js)
+    buildThemeSettings(p);                         // Look: presets, art, animations (themes.js)
+    addGroups(SETTINGS.filter(s => s.group === 'Look'), true);     // then the visualiser
     const lookRefresh = buildLookSettings(p);      // Font + Background groups
     const keysRefresh = buildKeySettings(p);       // Shortcuts (keys.js)
     addGroups(SETTINGS.filter(s => LATE_GROUPS.includes(s.group)));
@@ -2652,7 +2743,8 @@
       lookRefresh();
       resetKeys();
       keysRefresh();
-      if (settings.setLayout !== wasLayout) rebuildSettings();
+      applySound();
+      rebuildSettings();                           // Sound and Look pages show the defaults too
     });
     // the panel's own layout, between Reset and Done
     const fl = el('div', 'am-set-footlay', foot);
@@ -2711,6 +2803,8 @@
       e.stopPropagation();
       if (e.key === 'Escape') closeSettings();
     });
+    // a change shows the bar for a moment (auto-hide, autohide.js), so its effect can be seen
+    for (const t of ['input', 'click']) p.addEventListener(t, () => revealBar(settings.autoHideDelay * 1000), true);
     setEl = back;
     done.focus({ preventScroll: true });
   };
@@ -2867,6 +2961,11 @@
     .am-set-ltext { min-width: 0; }
     .am-set-note { font-size: 11.5px; color: rgb(255 255 255 / .45); margin-top: 2px; }
     .am-set-dim { opacity: .4; pointer-events: none; transition: opacity .2s; }
+    .am-set-color { flex: none; width: 44px; height: 28px; padding: 0; border: 1px solid rgb(255 255 255 / .2); border-radius: 8px;
+      background: none; cursor: pointer; }
+    .am-set-color::-webkit-color-swatch-wrapper { padding: 3px; }
+    .am-set-color::-webkit-color-swatch, .am-set-color::-moz-color-swatch { border: none; border-radius: 5px; }
+    .am-set-btn.am-set-danger { background: #e5484d; color: #fff; }
     .am-set-switch { all: unset; position: relative; flex-shrink: 0; cursor: pointer; width: 40px; height: 24px; border-radius: 12px;
       background: rgb(255 255 255 / .18); transition: background .2s; }
     .am-set-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
@@ -2927,6 +3026,858 @@
     @media (prefers-reduced-motion: reduce) { .am-set-back, .am-set { animation: none; } }
   `;
 
+  /* ---------- sound: equalizer (a tone pad) and spatial sound ---------- */
+  // YTM's <video> is routed through the Web Audio API. That routing can NOT be undone without a reload, so nothing is
+  // connected until one of the two is first turned on. Turned off again, the graph passes the sound straight through.
+  //   video -> [equalizer] -> [spatial] -> limiter -> speakers       (the limiter only while one of them is on)
+  // Equalizer: one puck on a grid. Left / right tilts the sound (warmer / brighter: a low and a high shelf move by the
+  // same amount in opposite directions), down / up scoops the mids or pushes them forward. Broad or Focused: how wide.
+  // Spatial: the stereo image made wider, a little of each side fed late and dulled into the other, and a small room.
+  // It is an effect on the stereo sound, not 3D audio or Dolby Atmos.
+  const EQ_STEPS = 5, EQ_DB = 1.2;                       // the pad: -5..5 each way, 1.2 dB a step (a corner is 6 dB)
+  const canSound = !!(window.AudioContext && window.GainNode);
+
+  let actx = null, nodes = null, soundWired = '';
+  const soundSources = new WeakMap();                    // video element -> its source node (one per element, for good)
+  let soundSrc = null, soundVideo = null;
+  let soundHeard = false, soundSilent = 0, soundTime = 0, soundBroken = false;
+  const soundWanted = () => !soundBroken && !!(settings.eqOn || settings.spatialOn || settings.visualiser);
+
+  // a small room: decaying noise, different on each side (made once, only when the room is first used)
+  const roomImpulse = () => {
+    const rate = actx.sampleRate, len = Math.round(rate * 0.5), buf = actx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let seed = ch ? 12345 : 67890;                     // the same room every time
+      for (let i = Math.round(rate * 0.008); i < len; i++) {
+        seed = (seed * 48271) % 2147483647;
+        d[i] = (seed / 1073741823.5 - 1) * Math.pow(1 - i / len, 3);
+      }
+      let e = 0;
+      for (let i = 0; i < len; i++) e += d[i] * d[i];
+      const k = 1 / Math.sqrt(e);                        // energy 1: the wet gain below is then what you hear
+      for (let i = 0; i < len; i++) d[i] *= k;
+    }
+    return buf;
+  };
+
+  const buildNodes = () => {
+    const gain = () => actx.createGain();
+    const filter = (type, freq) => { const f = actx.createBiquadFilter(); f.type = type; f.frequency.value = freq; return f; };
+    const n = {
+      // equalizer
+      pre: gain(), low: filter('lowshelf', 250), mid: filter('peaking', 1000), high: filter('highshelf', 4000),
+      // spatial: mid / side width, cross-feed, room
+      sIn: gain(), split: actx.createChannelSplitter(2), ll: gain(), lr: gain(), rl: gain(), rr: gain(),
+      merge: actx.createChannelMerger(2), cSplit: actx.createChannelSplitter(2), dl: actx.createDelay(0.01), dr: actx.createDelay(0.01),
+      cl: filter('lowpass', 1500), cr: filter('lowpass', 1500), cgl: gain(), cgr: gain(), cMerge: actx.createChannelMerger(2),
+      room: actx.createConvolver(), wet: gain(), sOut: gain(),
+      lim: actx.createDynamicsCompressor(), tap: actx.createAnalyser(), vis: actx.createAnalyser(),
+    };
+    n.vis.fftSize = 2048; n.vis.smoothingTimeConstant = 0.7; n.vis.minDecibels = -85; n.vis.maxDecibels = -20;   // visualiser.js
+    n.room.normalize = false;                            // the browser's own levelling made the room all but silent
+    n.sIn.channelCount = 2; n.sIn.channelCountMode = 'explicit';          // a mono source is made two equal sides
+    n.dl.delayTime.value = n.dr.delayTime.value = 0.0003;
+    n.lim.threshold.value = -1; n.lim.knee.value = 0; n.lim.ratio.value = 20; n.lim.attack.value = 0.003; n.lim.release.value = 0.1;
+    n.tap.fftSize = 512;
+    return n;
+  };
+
+  // the gains for the current settings (no reconnecting: safe while the music plays, e.g. a drag on the pad)
+  const soundLevels = () => {
+    if (!nodes) return;
+    const n = nodes, t = actx.currentTime;
+    const glide = (p, v) => p.setTargetAtTime(v, t, 0.03);
+    const tilt = settings.eqX * EQ_DB, contour = settings.eqY * EQ_DB, focused = !!settings.eqFocus;
+    n.low.frequency.value = focused ? 150 : 250;
+    n.high.frequency.value = focused ? 6000 : 4000;
+    n.mid.Q.value = focused ? 2.2 : 0.7;
+    glide(n.low.gain, -tilt); glide(n.high.gain, tilt); glide(n.mid.gain, contour);
+    // turned down by half the biggest boost (all of it would make every boost sound quieter); the limiter takes the rest.
+    // Worked out from the values set, not the gliding ones
+    const hz = new Float32Array(64), mag = new Float32Array(64), phase = new Float32Array(64), sum = new Float32Array(64);
+    for (let i = 0; i < 64; i++) hz[i] = 20 * Math.pow(1000, i / 63);
+    for (const [f, db] of [[n.low, -tilt], [n.high, tilt], [n.mid, contour]]) {
+      const c = new OfflineAudioContext(1, 1, actx.sampleRate).createBiquadFilter();
+      c.type = f.type; c.frequency.value = f.frequency.value; c.Q.value = f.Q.value; c.gain.value = db;
+      c.getFrequencyResponse(hz, mag, phase);
+      for (let i = 0; i < 64; i++) sum[i] += 20 * Math.log10(mag[i] || 1);
+    }
+    glide(n.pre.gain, Math.pow(10, -Math.max(0, ...sum) / 2 / 20));
+    const w = 1 + settings.spatialWidth / 100 * 1.2, a = (1 + w) / 2, b = (1 - w) / 2;
+    glide(n.ll.gain, a); glide(n.rr.gain, a); glide(n.lr.gain, b); glide(n.rl.gain, b);
+    glide(n.cgl.gain, 0.2); glide(n.cgr.gain, 0.2);
+    glide(n.wet.gain, settings.spatialRoom / 100 * 0.4);
+    glide(n.sOut.gain, 0.85);
+  };
+
+  const wireSound = () => {
+    const key = (settings.eqOn && !soundBroken ? 'e' : '') + (settings.spatialOn && !soundBroken ? 's' : '') +
+      (settings.spatialOn && settings.spatialRoom ? 'r' : '');
+    if (key === soundWired) return;
+    soundWired = key;
+    const n = nodes, eq = key.includes('e'), sp = key.includes('s');
+    for (const k in n) n[k].disconnect();
+    soundSrc.disconnect();
+    soundSrc.connect(n.tap);                             // only listened to (the silence check below)
+    let out = soundSrc;
+    if (eq) { out.connect(n.pre); n.pre.connect(n.low); n.low.connect(n.mid); n.mid.connect(n.high); out = n.high; }
+    if (sp) {
+      out.connect(n.sIn);
+      n.sIn.connect(n.split);
+      n.split.connect(n.ll, 0); n.split.connect(n.rl, 1); n.split.connect(n.lr, 0); n.split.connect(n.rr, 1);
+      n.ll.connect(n.merge, 0, 0); n.rl.connect(n.merge, 0, 0); n.lr.connect(n.merge, 0, 1); n.rr.connect(n.merge, 0, 1);
+      n.merge.connect(n.sOut);
+      n.sIn.connect(n.cSplit);                           // the other side, a little, late and dulled
+      n.cSplit.connect(n.dl, 0); n.dl.connect(n.cl); n.cl.connect(n.cgl); n.cgl.connect(n.cMerge, 0, 1);
+      n.cSplit.connect(n.dr, 1); n.dr.connect(n.cr); n.cr.connect(n.cgr); n.cgr.connect(n.cMerge, 0, 0);
+      n.cMerge.connect(n.sOut);
+      if (settings.spatialRoom) {
+        if (!n.room.buffer) n.room.buffer = roomImpulse();
+        n.sIn.connect(n.room); n.room.connect(n.wet); n.wet.connect(n.sOut);
+      }
+      out = n.sOut;
+    }
+    if (eq || sp) { out.connect(n.lim); n.lim.connect(actx.destination); out = n.lim; }
+    else out.connect(actx.destination);
+    out.connect(n.vis);                                  // the visualiser shows what is heard
+  };
+
+  // connect (when wanted), and bring the graph in line with the settings. Safe to call often
+  const applySound = () => {
+    if (!canSound || (!actx && !soundWanted())) return;
+    const v = video();
+    if (!actx) {
+      // a context made before any click starts suspended, and a connected video would then be silent: wait for one
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+      actx = new AudioContext({ latencyHint: 'playback' });
+      actx.addEventListener('statechange', () => applySound());
+    }
+    if (actx.state !== 'running') { actx.resume().catch(() => {}); return; }
+    if (v && v !== soundVideo) {
+      let src = soundSources.get(v);
+      if (!src) {
+        if (!soundWanted()) return;
+        try { src = actx.createMediaElementSource(v); }
+        catch (e) {                                      // another extension has it already
+          console.warn('[am-bar] sound: cannot connect to the video', e);
+          soundBroken = true;
+          toast("Sound effects can't be used: something else (another extension?) is processing the audio");
+          return;
+        }
+        soundSources.set(v, src);
+      }
+      if (soundSrc) soundSrc.disconnect();
+      if (!nodes) nodes = buildNodes();
+      soundSrc = src; soundVideo = v; soundWired = '#'; soundHeard = false; soundSilent = 0;
+    }
+    if (!soundSrc) return;
+    wireSound();
+    soundLevels();
+  };
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { if (soundWanted() || actx) applySound(); }, { capture: true, passive: true });
+
+  // every tick (sync-loop.js): a new <video> gets connected; and if the graph hears only silence while the video plays,
+  // the browser is not letting us read this audio: say so (only a reload brings the sound back)
+  const syncSound = () => {
+    syncVis();
+    if (!actx && !soundWanted()) return;
+    const v = video();
+    if (v && (v !== soundVideo || actx?.state !== 'running')) applySound();
+    if (!soundSrc || soundHeard || soundBroken || !v || v.paused || v.muted || !v.volume || v.currentTime === soundTime) return;
+    soundTime = v.currentTime;
+    const d = new Float32Array(nodes.tap.fftSize);
+    nodes.tap.getFloatTimeDomainData(d);
+    if (d.some(x => x !== 0)) { soundHeard = true; soundSilent = 0; return; }
+    if (++soundSilent < 24) return;                      // ~6 s of playing with nothing at all
+    soundBroken = true;
+    wireSound();
+    console.warn('[am-bar] sound: the graph hears only silence');
+    toast("Sound effects can't read this audio. Reload the page to get the sound back", { label: 'Reload', run: () => location.reload() });
+    settings.eqOn = settings.spatialOn = settings.visualiser = 0;      // off after the reload
+    saveSettings();
+  };
+  const soundOff = () => {                               // amOff(): straight through (the routing itself stays)
+    soundBroken = true;
+    if (soundSrc) wireSound();
+  };
+
+  /* the settings page "Sound" (built by openSettings) */
+  const EQ_PRESETS = [['Flat', 0, 0], ['Warm', -3, 0], ['Bright', 3, 0], ['Vocal', 1, 3], ['Scoop', 0, -3]];
+  const eqWords = (x, y) => [x ? (x < 0 ? 'Warmer ' : 'Brighter ') + Math.abs(x) : '', y ? (y < 0 ? 'Mids back ' : 'Mids forward ') + Math.abs(y) : '']
+    .filter(Boolean).join(' · ') || 'Flat';
+
+  // the dot grid and its puck. Pointer: drag or click. Keys: arrows move, Home or a double click: back to the middle
+  const eqPad = (parent, changed) => {
+    const wrap = el('div', 'am-eq-wrap', parent);
+    el('span', 'am-eq-side am-eq-top', wrap).textContent = 'Forward';
+    el('span', 'am-eq-side am-eq-left', wrap).textContent = 'Warm';
+    const pad = el('div', 'am-eq-pad', wrap);
+    el('span', 'am-eq-side am-eq-right', wrap).textContent = 'Bright';
+    el('span', 'am-eq-side am-eq-bottom', wrap).textContent = 'Back';
+    pad.tabIndex = 0;
+    pad.setAttribute('role', 'slider');
+    pad.setAttribute('aria-label', 'Tone: left and right for warm or bright, up and down for the mids');
+    const puck = el('div', 'am-eq-puck', pad);
+    const size = EQ_STEPS * 2 + 1;
+    const show = () => {
+      puck.style.left = ((settings.eqX + EQ_STEPS + 0.5) / size * 100) + '%';
+      puck.style.top = ((EQ_STEPS - settings.eqY + 0.5) / size * 100) + '%';
+      pad.setAttribute('aria-valuetext', eqWords(settings.eqX, settings.eqY));
+      pad.setAttribute('aria-valuenow', String(settings.eqX));
+    };
+    const set = (x, y) => {
+      const c = v => Math.max(-EQ_STEPS, Math.min(EQ_STEPS, v));
+      if (c(x) === settings.eqX && c(y) === settings.eqY) return;
+      settings.eqX = c(x); settings.eqY = c(y);
+      if (!settings.eqOn) settings.eqOn = 1;             // moving the puck turns it on
+      show();
+      applySound();
+      changed();
+    };
+    const at = e => {
+      const r = pad.getBoundingClientRect();
+      set(Math.floor((e.clientX - r.left) / r.width * size) - EQ_STEPS, EQ_STEPS - Math.floor((e.clientY - r.top) / r.height * size));
+    };
+    pad.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      pad.focus({ preventScroll: true });
+      pad.setPointerCapture(e.pointerId);
+      pad.classList.add('am-eq-drag');
+      at(e);
+    });
+    pad.addEventListener('pointermove', e => { if (pad.hasPointerCapture(e.pointerId)) at(e); });
+    pad.addEventListener('lostpointercapture', () => { pad.classList.remove('am-eq-drag'); saveSettings(); });
+    pad.addEventListener('dblclick', () => { set(0, 0); saveSettings(); });
+    pad.addEventListener('keydown', e => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      if (!d && e.key !== 'Home') return;
+      e.preventDefault();
+      e.stopPropagation();
+      set(d ? settings.eqX + d[0] : 0, d ? settings.eqY + d[1] : 0);
+      saveSettings();
+    });
+    show();
+    return show;
+  };
+
+  const buildSoundSettings = p => {
+    el('div', 'am-set-group', p).textContent = 'Sound';
+    el('div', 'am-set-subhead', p).textContent = 'Equalizer';
+    const card = el('div', 'am-set-card', p);
+    if (!canSound) { el('div', 'am-set-note', card).textContent = "This browser can't process the audio"; return; }   // speed etc. still follow
+    const save = () => { saveSettings(); applySound(); };
+    let showPad = null, showPreset = null, words = null, eqRow = null;
+    const refresh = () => {
+      words.textContent = eqWords(settings.eqX, settings.eqY);
+      showPreset();
+      const sw = eqRow.querySelector('.am-set-switch');
+      sw.classList.toggle('am-on', !!settings.eqOn);
+      sw.setAttribute('aria-checked', String(!!settings.eqOn));
+      card.classList.toggle('am-eq-off', !settings.eqOn);
+    };
+    eqRow = ui.toggle(card, 'Equalizer', () => settings.eqOn, v => { settings.eqOn = v; save(); refresh(); });
+    showPad = eqPad(card, refresh);
+    words = el('div', 'am-eq-words', card);
+    const chips = el('div', 'am-set-row am-eq-chips', card);
+    showPreset = ui.seg(chips, EQ_PRESETS.map((q, i) => [q[0], i]),
+      () => EQ_PRESETS.findIndex(q => q[1] === settings.eqX && q[2] === settings.eqY),
+      i => { settings.eqX = EQ_PRESETS[i][1]; settings.eqY = EQ_PRESETS[i][2]; settings.eqOn = 1; save(); showPad(); refresh(); }, 'am-set-wide');
+    const wide = el('div', 'am-set-row am-set-inline', card);
+    el('div', 'am-set-label', wide).textContent = 'Range';
+    ui.seg(wide, [['Broad', 0], ['Focused', 1]], () => settings.eqFocus, v => { settings.eqFocus = v; save(); });
+    refresh();
+
+    el('div', 'am-set-subhead', p).textContent = 'Spatial sound';
+    const s = el('div', 'am-set-card', p);
+    const tRow = ui.toggle(s, 'Spatial sound', () => settings.spatialOn, v => { settings.spatialOn = v; save(); dim(); });
+    const lt = el('div', 'am-set-ltext');
+    tRow.prepend(lt);
+    lt.append(tRow.querySelector('.am-set-label'));
+    el('div', 'am-set-note', lt).textContent = 'A wider stereo sound with a little room around it. Best on headphones';
+    const wRow = ui.range(s, 'Width', 0, 100, 5, '%', () => settings.spatialWidth, v => { settings.spatialWidth = v; save(); });
+    const rRow = ui.range(s, 'Room', 0, 100, 5, '%', () => settings.spatialRoom, v => { settings.spatialRoom = v; save(); });
+    const dim = () => { for (const r of [wRow, rRow]) r.classList.toggle('am-set-dim', !settings.spatialOn); };
+    dim();
+  };
+
+  const soundStyle = el('style', null, document.head);
+  soundStyle.textContent = `
+    .am-eq-wrap { display: grid; grid-template-columns: 44px minmax(0, 260px) 44px; justify-content: center; align-items: center;
+      gap: 4px 8px; padding: 6px 0 2px; }
+    .am-eq-side { font-size: 11px; color: rgb(255 255 255 / .45); text-align: center; }
+    .am-eq-top { grid-column: 2; } .am-eq-bottom { grid-column: 2; }
+    /* 11 x 11 dots: each cell's dot in its middle; the middle row and column are brighter */
+    .am-eq-pad { position: relative; grid-column: 2; aspect-ratio: 1; touch-action: none; cursor: grab; border-radius: 16px; outline: none;
+      background: radial-gradient(circle, rgb(255 255 255 / .26) 0 1.8px, transparent 2.4px) 0 0 / calc(100% / 11) calc(100% / 11); }
+    .am-eq-pad::before, .am-eq-pad::after { content: ""; position: absolute; pointer-events: none;
+      background: radial-gradient(circle, rgb(255 255 255 / .45) 0 2px, transparent 2.6px); }
+    .am-eq-pad::before { left: calc(100% * 5 / 11); width: calc(100% / 11); top: 0; bottom: 0; background-size: 100% calc(100% / 11); }
+    .am-eq-pad::after { top: calc(100% * 5 / 11); height: calc(100% / 11); left: 0; right: 0; background-size: calc(100% / 11) 100%; }
+    .am-eq-left { grid-row: 2; grid-column: 1; } .am-eq-right { grid-row: 2; grid-column: 3; }
+    .am-eq-pad:focus-visible { box-shadow: 0 0 0 2px rgb(255 255 255 / .35); }
+    .am-eq-drag { cursor: grabbing; }
+    .am-eq-puck { position: absolute; z-index: 1; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; pointer-events: none;
+      background: #fff; box-shadow: 0 6px 16px rgb(0 0 0 / .45), inset 0 0 0 8px #fa586a;
+      transition: left .16s cubic-bezier(.2, .9, .3, 1.3), top .16s cubic-bezier(.2, .9, .3, 1.3); }
+    .am-eq-off .am-eq-puck { box-shadow: 0 6px 16px rgb(0 0 0 / .45), inset 0 0 0 8px #777; }
+    .am-eq-words { text-align: center; font-size: 12.5px; color: rgb(255 255 255 / .7); padding: 6px 0 2px; }
+    .am-eq-off .am-eq-wrap, .am-eq-off .am-eq-words { opacity: .55; }
+  `;
+  /* ---------- visualiser: the music as bars growing out of the player bar ---------- */
+  // Reads the sound after the equalizer and spatial sound (audio.js; turning this on connects the audio the same way).
+  // One canvas just behind the bar's edge that faces the page: up from a bar at the bottom or from a card in the sidebar,
+  // down from a bar at the top, sideways from a rail. It draws only while there is something to show: a playing song,
+  // the bar visible, the tab in front, animations on.
+  // Its look is on the Look page (settings-panel.js: visStyle, visColor, visBars, visWidth, visMirror, visGlow, visSmooth,
+  // visHeight, visOpacity, visCustom). Everything is drawn as if the bars grew up from a bar at the bottom; a transform turns that
+  // to the real side.
+  const VIS_MAX = 400, VIS_INSET = 18, VIS_LOW_HZ = 40, VIS_HIGH_HZ = 14000, VIS_FRAME_MS = 15;
+  const VIS_COLORS = ['#ffffff', null, null, '#fa586a'];                  // Album, Rainbow and Custom are worked out
+  // Matrix: half-width katakana, digits and a few signs, as in the film
+  const VIS_GLYPHS = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789Z:.=*+-<>¦';
+  let visGrid = null;                                                      // the glyph in each cell, changing a few at a time
+  const visCanvas = el('canvas', 'am-vis');
+  // Glass: a layer with the bar's own tint and blur (backdrop-filter), cut to the shapes each frame (clip-path); the
+  // canvas draws only their light rims on top. Matrix has no shapes to cut: its glyphs stay plain
+  const visGlass = el('div', 'am-vis-glass');
+  const visLevels = new Float32Array(VIS_MAX);
+  let visRaf = 0, visAt = 0, visData = null, visEdges = null, visEdgesFor = '', visBox = null, visFrames = 0;
+  let visArtSrc = '', visArt = null;                                       // the cover's color: 'rgb(...)', or null
+
+  const visStop = () => {
+    if (visRaf) cancelAnimationFrame(visRaf);
+    visRaf = 0;
+    visLevels.fill(0);
+    visBox = null;
+    visCanvas.remove();
+    visGlass.remove();
+    visGlass.amPath = '';
+  };
+  // a look setting changed: placed and measured again on the next frame
+  const visRedo = () => { visBox = null; visEdgesFor = ''; visLevels.fill(0); syncVis(); };
+  const visShowable = () => !!settings.visualiser && !soundBroken && !reduceMotion.matches && !zenEl && !document.hidden &&
+    (!settings.visPlayerOnly || document.documentElement.classList.contains('am-player-open')) &&
+    !['am-hidden', 'am-autohid', 'am-idle'].some(c => bar.classList.contains(c));
+  // Count is how many fit across a bar as wide as the window: one slot's size, the same on every bar. A shorter bar
+  // (Compact, a rail) shows fewer, not thinner
+  const visSlot = () => Math.max(2, (innerWidth - 2 * VIS_INSET) / Math.max(4, settings.visBars || 64));
+  const visCount = len => Math.max(4, Math.min(VIS_MAX, Math.round(len / visSlot())));
+  // the most Width can be at this Count: a whole slot (the bars touch)
+  const visWidthMax = () => Math.max(2, Math.min(40, Math.floor(visSlot())));
+  // the number of bands: half the bars from the middle (each band shows twice)
+  const visBands = n => settings.visMirror ? Math.ceil(n / 2) : n;
+
+  // which FFT bins each band covers: spaced by pitch, not by frequency
+  const visBins = (n, rate, size) => {
+    const out = [];
+    for (let i = 0; i <= n; i++) out.push(Math.round(VIS_LOW_HZ * Math.pow(VIS_HIGH_HZ / VIS_LOW_HZ, i / n) / rate * size));
+    for (let i = 1; i <= n; i++) out[i] = Math.max(out[i], out[i - 1] + 1);     // at least one bin each
+    return out;
+  };
+
+  // the cover's main color, for Color: Album. Read from a small copy of the art (the art hosts allow it); the most
+  // colorful pixels count most, then it is made light enough to see on a dark page
+  const visArtColor = () => {
+    const src = !bar.classList.contains('am-idle') && art.src;
+    if (!src || src === visArtSrc) return;
+    visArtSrc = src;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (visArtSrc !== src) return;
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 24;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0, 24, 24);
+        const d = g.getImageData(0, 0, 24, 24).data;
+        let r = 0, gr = 0, b = 0, w = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const s = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
+          const k = s * s + 1;
+          r += d[i] * k; gr += d[i + 1] * k; b += d[i + 2] * k; w += k;
+        }
+        r /= w; gr /= w; b /= w;
+        const lift = 220 / Math.max(1, r, gr, b);
+        visArt = `rgb(${Math.min(255, r * lift) | 0}, ${Math.min(255, gr * lift) | 0}, ${Math.min(255, b * lift) | 0})`;
+      } catch { visArt = null; }
+    };
+    img.onerror = () => { if (visArtSrc === src) visArt = null; };
+    img.src = src;
+  };
+
+  // under the bar and everything that grows out of it (the rail's tape, the peek): one below the lowest of them
+  const visUnder = () => {
+    const zs = [bar, fly, peekEl].filter(n => n && n.isConnected).map(n => parseInt(getComputedStyle(n).zIndex, 10)).filter(Number.isFinite);
+    return (zs.length ? Math.min(...zs) : 100000) - 1;
+  };
+  // the canvas along the bar's page-facing edge: { len, depth, dir, k }; dir = the way the bars grow
+  const visPlace = () => {
+    const r = bar.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const upright = r.height > r.width * 1.5;                             // the rail
+    const dir = upright ? (posNow === 'right' ? 'left' : 'right') : posNow === 'top' ? 'down' : 'up';
+    const depth = Math.round((settings.visHeight || 46) * (parseFloat(getComputedStyle(bar).getPropertyValue('--am-size')) || 1));
+    const len = Math.max(0, Math.round((upright ? r.height : r.width) - 2 * VIS_INSET));
+    const w = upright ? depth : len, h = upright ? len : depth;
+    const left = upright ? (dir === 'right' ? r.right : r.left - depth) : r.left + VIS_INSET;
+    const top = upright ? r.top + VIS_INSET : (dir === 'down' ? r.bottom : r.top - depth);
+    Object.assign(visCanvas.style, { left: Math.round(left) + 'px', top: Math.round(top) + 'px', width: w + 'px', height: h + 'px',
+      zIndex: String(visUnder()) });
+    Object.assign(visGlass.style, { left: visCanvas.style.left, top: visCanvas.style.top, width: w + 'px', height: h + 'px',
+      zIndex: String(visUnder() - 1) });
+    const k = Math.min(2, devicePixelRatio || 1);
+    if (visCanvas.width !== Math.round(w * k) || visCanvas.height !== Math.round(h * k)) {
+      visCanvas.width = Math.round(w * k); visCanvas.height = Math.round(h * k);
+    }
+    return { len, depth, dir, k };
+  };
+  // draw as "up from the bottom" (x along the bar, y down from the tips to the base at y = depth); this turns it
+  const visTurn = (g, { len, depth, dir, k }) => {
+    if (dir === 'up') g.setTransform(k, 0, 0, k, 0, 0);
+    else if (dir === 'down') g.setTransform(k, 0, 0, -k, 0, depth * k);
+    else if (dir === 'right') g.setTransform(0, -k, -k, 0, depth * k, len * k);    // low notes at the bottom
+    else g.setTransform(0, -k, k, 0, 0, len * k);
+  };
+
+  const visFrame = now => {
+    visRaf = 0;
+    if (!visShowable() || !nodes || !soundSrc) { visStop(); return; }
+    visRaf = requestAnimationFrame(visFrame);
+    if (now - visAt < VIS_FRAME_MS) return;                               // about 60 a second on any screen
+    visAt = now;
+    if (!visCanvas.isConnected) document.body.append(visCanvas);
+    if (!visBox || visFrames++ % 8 === 0) { visBox = visPlace(); if (settings.visColor === 1) visArtColor(); }
+    if (!visBox || !visBox.len) return;
+    const an = nodes.vis, n = visCount(visBox.len), bands = visBands(n);
+    if (!visData || visData.length !== an.frequencyBinCount) visData = new Uint8Array(an.frequencyBinCount);
+    if (visEdgesFor !== bands + '/' + an.fftSize) { visEdgesFor = bands + '/' + an.fftSize; visEdges = visBins(bands, actx.sampleRate, an.fftSize); }
+    const v = video(), playing = !!v && !v.paused;
+    if (playing) an.getByteFrequencyData(visData);
+    // the sound reaches us at the player's volume: made up for, so quiet listening still moves the bars
+    const boost = playing && v.volume > 0 ? Math.min(2.5, Math.pow(1 / v.volume, 0.25)) : 1;
+    // Smoothing (0-100): how much each frame keeps of the last. 0: the bars follow every hit; 100: they glide
+    const sm = Math.max(0, Math.min(100, settings.visSmooth ?? 50)) / 100;
+    if (Math.abs(an.smoothingTimeConstant - (0.3 + 0.6 * sm)) > 0.001) an.smoothingTimeConstant = 0.3 + 0.6 * sm;
+    const fall = 0.62 + 0.34 * sm, rise = 1 - 0.75 * sm;
+    let any = false;
+    for (let i = 0; i < bands; i++) {
+      let peak = 0;
+      if (playing) for (let b = visEdges[i]; b < visEdges[i + 1] && b < visData.length; b++) peak = Math.max(peak, visData[b]);
+      const want = Math.min(1, Math.pow(peak / 255, 1.6) * boost * (1 + i / bands * 0.35));    // highs carry less energy
+      visLevels[i] = want > visLevels[i] ? visLevels[i] + (want - visLevels[i]) * rise : visLevels[i] * fall;    // up fast, down slowly
+      if (visLevels[i] > 0.01) any = true;
+    }
+    const { len, depth, k } = visBox;
+    const g = visCanvas.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, visCanvas.width, visCanvas.height);
+    if (!any && !playing) { visStop(); return; }                          // paused and fallen: nothing left to draw
+    visTurn(g, visBox);
+
+    // the level of each slot along the bar: low to high, or from the middle out
+    const half = (n - 1) / 2;
+    const level = j => visLevels[settings.visMirror ? Math.min(bands - 1, Math.round(Math.abs(j - half) / half * (bands - 1))) : j];
+    let color = VIS_COLORS[settings.visColor] || (settings.visColor === 1 ? visArt : null) ||
+      (settings.visColor === 4 ? '#' + (settings.visCustom | 0).toString(16).padStart(6, '0') : null) || '#ffffff';
+    if (settings.visColor === 2) {
+      color = g.createLinearGradient(0, 0, len, 0);
+      for (let s = 0; s <= 6; s++) color.addColorStop(s / 6, `hsl(${(settings.visMirror ? Math.abs(s - 3) / 3 : s / 6) * 300} 90% 65%)`);
+    }
+    // Glass: the blurred layer is cut to the shapes (glassCut below); here a faint sheen, brighter at the tips, and rims
+    const glass = settings.visColor === 5;
+    const cut = glass && settings.visStyle !== 3;
+    if (glass) {
+      color = g.createLinearGradient(0, depth, 0, 0);
+      color.addColorStop(0, 'rgba(255, 255, 255, 0.02)');
+      color.addColorStop(1, 'rgba(255, 255, 255, 0.16)');
+    }
+    const rim = () => { if (!glass) return; g.shadowBlur = 0; g.strokeStyle = 'rgba(255, 255, 255, 0.45)'; g.lineWidth = 1; g.stroke(); };
+    g.globalAlpha = glass ? 1 : (settings.visOpacity || 100) / 100;     // Glass: the bar's opacity, on the layer
+    // the cut for the glass layer, in its own (page) pixels: the same shapes, turned to the bar's side
+    const { dir } = visBox;
+    const P = (x, y) => (dir === 'up' ? [x, y] : dir === 'down' ? [x, depth - y] : dir === 'right' ? [depth - y, len - x] : [y, len - x])
+      .map(v => v.toFixed(1)).join(' ');
+    let cutPath = '';
+    g.fillStyle = g.strokeStyle = color;
+    g.shadowBlur = settings.visGlow ? 10 * k : 0;
+    g.shadowColor = typeof color === 'string' ? color : 'rgba(255, 255, 255, .8)';
+    const step = len / n, bw = Math.max(1, Math.min(settings.visWidth || 10, step));     // Width, at most a slot
+
+    if (settings.visStyle === 3) {                                        // Matrix: columns of changing glyphs
+      // drawn upright on every side: each glyph's place is turned, not the glyph
+      const size = Math.max(7, Math.min(step * 0.95, bw + 4)), rows = Math.max(1, Math.floor(depth / size));
+      if (!visGrid || visGrid.length !== n * rows) visGrid = Array.from({ length: n * rows }, () => Math.random() * VIS_GLYPHS.length | 0);
+      for (let c = 0; c < visGrid.length * 0.04; c++) visGrid[Math.random() * visGrid.length | 0] = Math.random() * VIS_GLYPHS.length | 0;
+      const { dir } = visBox;
+      const at = (x, y) => dir === 'up' ? [x, y] : dir === 'down' ? [x, depth - y] : dir === 'right' ? [depth - y, len - x] : [y, len - x];
+      const a0 = g.globalAlpha;
+      g.setTransform(k, 0, 0, k, 0, 0);
+      if (glass) color = 'rgba(255, 255, 255, 0.45)';
+      else if (typeof color !== 'string') {                               // Rainbow: along the bar, as the page sees it
+        const up = dir === 'up' || dir === 'down';
+        const gr = up ? g.createLinearGradient(0, 0, len, 0) : g.createLinearGradient(0, len, 0, 0);
+        for (let s = 0; s <= 6; s++) gr.addColorStop(s / 6, `hsl(${(settings.visMirror ? Math.abs(s - 3) / 3 : s / 6) * 300} 90% 65%)`);
+        color = gr;
+      }
+      g.font = `600 ${size}px ui-monospace, "MS Gothic", "Noto Sans Mono CJK JP", monospace`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      for (let j = 0; j < n; j++) {
+        const lit = Math.round(level(j) * rows);
+        for (let m = 0; m < lit; m++) {
+          const [cx, cy] = at(j * step + step / 2, depth - size / 2 - m * size);
+          const head = m === lit - 1;
+          g.globalAlpha = a0 * (head ? 1 : 0.3 + 0.6 * (m + 1) / lit);
+          g.fillStyle = head ? '#ffffff' : color;
+          g.fillText(VIS_GLYPHS[visGrid[j * rows + m]], cx, cy);
+        }
+      }
+    } else if (settings.visStyle === 1) {                                        // Line: a smooth curve over the tops
+      const pts = [];
+      for (let j = 0; j < n; j++) pts.push([j * step + step / 2, depth - Math.max(1, level(j) * depth)]);
+      g.beginPath();
+      g.moveTo(0, pts[0][1]);
+      for (let j = 0; j < n - 1; j++) g.quadraticCurveTo(pts[j][0], pts[j][1], (pts[j][0] + pts[j + 1][0]) / 2, (pts[j][1] + pts[j + 1][1]) / 2);
+      g.lineTo(len, pts[n - 1][1]);
+      g.lineWidth = glass ? 1.5 : 2;
+      g.lineJoin = g.lineCap = 'round';
+      if (glass) g.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      g.stroke();
+      g.lineTo(len, depth);
+      g.lineTo(0, depth);
+      g.closePath();
+      if (cut) {
+        cutPath = `M${P(0, depth)}L${P(0, pts[0][1])}`;
+        for (let j = 0; j < n - 1; j++) cutPath += `Q${P(pts[j][0], pts[j][1])} ${P((pts[j][0] + pts[j + 1][0]) / 2, (pts[j][1] + pts[j + 1][1]) / 2)}`;
+        cutPath += `L${P(len, pts[n - 1][1])}L${P(len, depth)}Z`;
+      }
+      g.globalAlpha *= glass ? 1 : 0.3;
+      g.shadowBlur = 0;
+      g.fill();
+    } else if (settings.visStyle === 2) {                                 // Dots: a column of dots for each slot
+      const d = Math.max(2, Math.min(bw, step * 0.9)), gap = Math.max(1.5, d * 0.45);
+      g.beginPath();
+      for (let j = 0; j < n; j++) {
+        const dots = Math.max(1, Math.round(level(j) * depth / (d + gap)));
+        const x = j * step + step / 2;
+        for (let m = 0; m < dots; m++) {
+          const y = depth - d / 2 - m * (d + gap);
+          g.moveTo(x + d / 2, y);
+          g.arc(x, y, d / 2, 0, Math.PI * 2);
+          if (cut) { const [cx, cy] = P(x, y).split(' ').map(Number), r = (d / 2).toFixed(1); cutPath += `M${(cx - d / 2).toFixed(1)} ${cy}a${r} ${r} 0 1 0 ${d.toFixed(1)} 0a${r} ${r} 0 1 0 ${(-d).toFixed(1)} 0Z`; }
+        }
+      }
+      g.fill();
+      rim();
+    } else {                                                              // Bars
+      g.beginPath();
+      for (let j = 0; j < n; j++) {
+        const h = Math.max(2, level(j) * depth), rad = bw / 2;
+        g.roundRect(j * step + (step - bw) / 2, depth - h, bw, h, [rad, rad, 0, 0]);
+        if (cut) {
+          const x0 = j * step + (step - bw) / 2, x1 = x0 + bw, top = depth - h, q = Math.min(rad, h);
+          cutPath += `M${P(x0, depth)}L${P(x0, top + q)}Q${P(x0, top)} ${P(x0 + q, top)}L${P(x1 - q, top)}Q${P(x1, top)} ${P(x1, top + q)}L${P(x1, depth)}Z`;
+        }
+      }
+      g.fill();
+      rim();
+    }
+    if (cut) {
+      if (!visGlass.isConnected) document.body.append(visGlass);
+      const c = `path("${cutPath || 'M0 0'}")`;
+      if (visGlass.amPath !== c) { visGlass.amPath = c; visGlass.style.clipPath = c; }
+    } else if (visGlass.isConnected) { visGlass.remove(); visGlass.amPath = ''; }
+  };
+  // from syncSound (every tick) and when the setting changes
+  const syncVis = () => {
+    if (!settings.visualiser) { if (visRaf || visCanvas.isConnected) visStop(); return; }
+    const v = video();
+    if (!visRaf && visShowable() && soundSrc && v && !v.paused) visRaf = requestAnimationFrame(visFrame);
+  };
+
+  const visStyle = el('style', null, document.head);
+  visStyle.textContent = `
+    .am-vis { position: fixed; pointer-events: none; }
+    .am-vis-glass { position: fixed; pointer-events: none; background: rgb(40 40 40 / var(--am-bar-a, .28));
+      backdrop-filter: blur(var(--am-bar-blur, 28px)) saturate(200%); -webkit-backdrop-filter: blur(var(--am-bar-blur, 28px)) saturate(200%); }
+  `;
+  /* ---------- AI songs: mark, skip or hide songs by artists that publish AI-generated music ---------- */
+  // Settings page "AI songs". A song is AI when its artist (a YouTube channel id, UC...) is:
+  //   1. marked by you ("Mark artist as AI" / "Not AI" in the 3-dot menus; "Not AI" always wins), else
+  //   2. on a list you turned on. Lists are downloaded and matched in the browser: nothing about what you play leaves it.
+  //      - "AI music artists" (Flow-Tube's aimusic list: Soul Over AI, CC BY 4.0, and Spotify AI Blocker, MIT), on by default
+  //      - "AiSList" (AI-generated YouTube channels, CC BY-NC 4.0, as channel ids by theSiegs/aislist-channel-ids), off
+  // Modes: Off, Mark (an "AI" badge), Skip (also skips them when they start, but never a song you picked yourself),
+  // Hide (also hides them from lists; in the queue and on your playlists they are only dimmed: removing queue rows can
+  // break radio, and your playlists are yours).
+  const AI_LISTS = [
+    { id: 'aimusic', name: 'AI music artists', key: 'aiListMusic', def: 1, size: '250 KB',
+      manifest: 'https://ailist.flow-tube.org/v1/aimusic/manifest.json', base: 'https://ailist.flow-tube.org/v1/aimusic/',
+      credit: 'Flow-Tube AIlist: Soul Over AI (souloverai.com, CC BY 4.0) and Spotify AI Blocker by CennoxX (MIT)' },
+    { id: 'aislist', name: 'AiSList (YouTube AI channels)', key: 'aiListAis', def: 0, size: '2 MB',
+      txt: 'https://raw.githubusercontent.com/theSiegs/aislist-channel-ids/main/lists/aislist_blocklist_ids.txt',
+      credit: 'AiSList contributors (aisloplist.com, CC BY-NC 4.0), as channel ids by theSiegs' },
+  ];
+  const AI_REFRESH_MS = 12 * 3600 * 1000, AI_MARKS_KEY = 'am-ai-marks', AI_PICK_MS = 20000;
+  const AI_SKIP_MODE = 2, AI_HIDE_MODE = 3;
+  const aiSets = {};                                     // list id -> Set of channel ids
+  const aiInfo = {};                                     // list id -> { version, at, count, error }
+  let aiMarks = {};
+  try { aiMarks = JSON.parse(store.get(AI_MARKS_KEY, '{}')) || {}; } catch {}
+  const saveAiMarks = () => store.set(AI_MARKS_KEY, JSON.stringify(aiMarks));
+
+  // why a channel is AI: '' (not), or the reason (also the badge's tooltip)
+  const aiWhy = id => {
+    if (!id || !settings.aiMode) return '';
+    if (aiMarks[id] === 0) return '';
+    if (aiMarks[id] === 1) return 'Marked by you';
+    for (const l of AI_LISTS) if (settings[l.key] && aiSets[l.id] && aiSets[l.id].has(id)) return 'On the list: ' + l.name;
+    return '';
+  };
+  const aiWhyAny = ids => { if (ids.some(id => aiMarks[id] === 0)) return ''; for (const id of ids) { const w = aiWhy(id); if (w) return w; } return ''; };
+
+  /* the lists: kept in IndexedDB, checked for a new version twice a day */
+  const sha256 = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const aiFetchList = async l => {
+    if (l.manifest) {
+      const m = await (await fetch(l.manifest, { cache: 'no-store' })).json();
+      const pay = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m.payload), c => c.charCodeAt(0))));
+      if (aiInfo[l.id] && aiInfo[l.id].version === pay.version && aiSets[l.id]) return null;          // no change
+      const buf = await (await fetch(l.base + pay.snapshot.path)).arrayBuffer();
+      if (await sha256(buf) !== pay.snapshot.sha256) throw new Error('the download was damaged');
+      const snap = JSON.parse(new TextDecoder().decode(buf));
+      return { version: pay.version, ids: (snap.block && snap.block.ids) || [] };
+    }
+    const text = await (await fetch(l.txt, { cache: 'no-store' })).text();
+    return { version: text.length, ids: text.split('\n').map(s => s.trim()).filter(s => /^UC[\w-]{22}$/.test(s)) };
+  };
+  let aiLoading = false;
+  const aiLoadLists = async force => {
+    if (aiLoading) return;
+    aiLoading = true;
+    try {
+      for (const l of AI_LISTS) {
+        if (!settings[l.key] || !settings.aiMode) continue;
+        if (!aiSets[l.id]) {                             // from the copy kept in the browser first
+          try { const c = await idb.get('ai-list-' + l.id); if (c && c.ids) { aiSets[l.id] = new Set(c.ids); aiInfo[l.id] = { version: c.version, at: c.at, count: c.ids.length }; } } catch {}
+        }
+        const info = aiInfo[l.id];
+        if (!force && info && Date.now() - info.at < AI_REFRESH_MS) continue;
+        try {
+          const got = await aiFetchList(l);
+          const at = Date.now();
+          if (got) {
+            aiSets[l.id] = new Set(got.ids);
+            try { await idb.set('ai-list-' + l.id, { version: got.version, at, ids: got.ids }); } catch {}
+          }
+          aiInfo[l.id] = { version: got ? got.version : info.version, at, count: aiSets[l.id].size };
+          if (!got) try { const c = await idb.get('ai-list-' + l.id); if (c) { c.at = at; await idb.set('ai-list-' + l.id, c); } } catch {}
+        } catch (e) {
+          console.warn('[am-bar] AI songs: list ' + l.id + ' not updated', e);
+          aiInfo[l.id] = Object.assign({}, aiInfo[l.id], { error: (e && e.message) || String(e) });
+        }
+      }
+    } finally { aiLoading = false; aiScanAll(); if (aiPanelRefresh) aiPanelRefresh(); }
+  };
+
+  /* channel ids of a song row, a queue item or the song playing now */
+  // YTM's data for a row: every browseId that is a channel (UC...), at most a few levels deep
+  const aiIdsIn = (o, out = [], depth = 0) => {
+    if (!o || typeof o !== 'object' || depth > 9 || out.length > 6) return out;
+    if (Array.isArray(o)) { for (const x of o) aiIdsIn(x, out, depth + 1); return out; }
+    for (const k in o) {
+      const v = o[k];
+      if (k === 'browseId' && typeof v === 'string' && /^UC[\w-]{22}$/.test(v)) { if (!out.includes(v)) out.push(v); }
+      else if (v && typeof v === 'object' && !/^(thumbnail|menu|overlay|badges|trackingParams|accessibility)/.test(k)) aiIdsIn(v, out, depth + 1);
+    }
+    return out;
+  };
+  const aiIdsOfEl = n => {
+    let ids = [];
+    try { ids = aiIdsIn(n.data || (n.__data && n.__data.data)); } catch {}
+    if (!ids.length) for (const a of n.querySelectorAll('a[href*="channel/UC"], a[href*="browse/UC"]')) {
+      const m = (a.getAttribute('href') || '').match(/(UC[\w-]{22})/);
+      if (m && !ids.includes(m[1])) ids.push(m[1]);
+    }
+    return ids;
+  };
+  const aiVideoIdOf = n => {
+    const find = (o, d = 0) => { if (!o || typeof o !== 'object' || d > 8) return ''; if (typeof o.videoId === 'string') return o.videoId;
+      for (const k in o) { if (/^(thumbnail|menu|trackingParams)/.test(k)) continue; const r = find(o[k], d + 1); if (r) return r; } return ''; };
+    try { return find(n.data || (n.__data && n.__data.data)); } catch { return ''; }
+  };
+  const aiNowIds = () => {
+    const ids = [];
+    for (const a of ytLinks()) { const m = (a.getAttribute('href') || '').match(/(UC[\w-]{22})/); if (m && !ids.includes(m[1])) ids.push(m[1]); }
+    try { const r = ytPlayer() && ytPlayer().getPlayerResponse && ytPlayer().getPlayerResponse(); const c = r && r.videoDetails && r.videoDetails.channelId; if (c && !ids.includes(c)) ids.push(c); } catch {}
+    return ids;
+  };
+  const aiNowVideo = () => { try { const d = ytPlayer() && ytPlayer().getVideoData && ytPlayer().getVideoData(); return (d && d.video_id) || ''; } catch { return ''; } };
+
+  /* the badge */
+  const aiBadge = why => {
+    const b = el('span', 'am-ai-badge');
+    b.textContent = 'AI';
+    b.title = 'AI-generated. ' + why;
+    return b;
+  };
+  const aiSetBadge = (holder, why) => {
+    let b = holder.querySelector(':scope > .am-ai-badge');
+    if (!why) { if (b) b.remove(); return; }
+    if (!b) holder.append(b = aiBadge(why));
+    else if (b.title !== 'AI-generated. ' + why) b.title = 'AI-generated. ' + why;
+  };
+
+  /* song rows and queue items: badge, dim or hide. Each row is looked at again only when YTM gives it other data */
+  const AI_ROWS = 'ytmusic-responsive-list-item-renderer, ytmusic-two-row-item-renderer, ytmusic-player-queue-item';
+  const aiSeen = new WeakMap();                          // row -> [its data object, the settings it was done for]
+  const aiOwnPage = () => /^\/(playlist|library)/.test(location.pathname) || /^\/browse\/(VL|FEmusic_(library|liked))/.test(location.pathname);
+  const aiRow = (n, force) => {
+    const data = n.data || (n.__data && n.__data.data) || null;
+    const key = settings.aiMode + '|' + aiStamp + '|' + aiOwnPage();
+    const was = aiSeen.get(n);
+    if (!force && was && was[0] === data && was[1] === key) return;
+    aiSeen.set(n, [data, key]);
+    const why = aiWhyAny(aiIdsOfEl(n));
+    const title = n.querySelector('.title-column .title, .song-title, .details .title, .title');
+    if (title) aiSetBadge(title.closest('yt-formatted-string, .title-group, .song-info, .details') || title.parentElement, why);
+    const queue = n.matches('ytmusic-player-queue-item');
+    const hide = !!why && settings.aiMode >= AI_HIDE_MODE;
+    n.classList.toggle('am-ai-hide', hide && !queue && !aiOwnPage());
+    n.classList.toggle('am-ai-dim', hide && (queue || aiOwnPage()));
+  };
+  let aiStamp = 0;                                       // goes up when marks or lists change: every row is done again
+  const aiScanAll = () => { aiStamp++; aiScan(true); };
+  const aiScan = force => {
+    if (!settings.aiMode && !document.querySelector('.am-ai-badge, .am-ai-hide, .am-ai-dim')) return;
+    let n = 0;
+    for (const r of document.querySelectorAll(AI_ROWS)) { aiRow(r, force); if (++n > 600) break; }
+  };
+
+  /* the song playing now: the bar's badge, and the skip */
+  let aiNowKey = '', aiSkipped = '';
+  const aiPicked = new Map();                            // videoId -> when you clicked it (a song you picked is never skipped)
+  addEventListener('click', e => {
+    const row = e.target.closest && e.target.closest(AI_ROWS);
+    const id = row && aiVideoIdOf(row);
+    if (id) aiPicked.set(id, Date.now());
+  }, true);
+  // the bar: a class on the title (the badge is its ::before: the loop rewrites the title's text, and a long title
+  // would cut a badge after it), the reason as its tooltip
+  const aiBarBadge = why => {
+    if (title.classList.toggle('am-ai', !!why) || why) title.title = why ? 'AI-generated. ' + why : '';
+    else if (title.title.startsWith('AI-generated')) title.title = '';
+  };
+  const syncAi = () => {
+    if (!settings.aiMode) {
+      if (aiNowKey) { aiNowKey = ''; aiBarBadge(''); aiScan(true); }
+      return;
+    }
+    if (tick % 4 === 2 && !document.hidden && !zenEl) aiScan(false);   // the lists on screen (the skip runs anyway)
+    const vid = aiNowVideo(), ids = aiNowIds();
+    const key = vid + '|' + ids.join(',') + '|' + aiStamp + '|' + settings.aiMode;
+    if (key === aiNowKey) return;
+    aiNowKey = key;
+    const why = aiWhyAny(ids);
+    aiBarBadge(why);
+    if (!why || settings.aiMode < AI_SKIP_MODE || !vid || aiSkipped === vid) return;
+    const at = aiPicked.get(vid);
+    if (at && Date.now() - at < AI_PICK_MS) return;      // you picked this one
+    aiSkipped = vid;
+    clickYt('Next')();
+    toast('Skipped an AI song', { label: 'Play it', run: () => { aiPicked.set(vid, Date.now()); clickYt('Previous')(); } });
+  };
+
+  /* your own marks, from the menus (the artist of the song or of the row) */
+  const aiMenuItem = ids => {
+    if (!ids.length) return null;
+    const id = ids[0], ai = !!aiWhyAny(ids);
+    return { icon: 'ai', label: ai ? 'Not AI (this artist)' : 'Mark artist as AI', run: () => {
+      for (const i of ids) delete aiMarks[i];
+      aiMarks[id] = ai ? 0 : 1;
+      saveAiMarks();
+      aiNowKey = '';
+      aiScanAll();
+      toast(ai ? 'Marked as not AI' : 'Marked as AI', { label: 'Undo', run: () => { delete aiMarks[id]; saveAiMarks(); aiNowKey = ''; aiScanAll(); } });
+    } };
+  };
+
+  /* console: amAiProbe() for the song playing now */
+  window.amAiProbe = () => {
+    const ids = aiNowIds(), out = { video: aiNowVideo(), mode: ['off', 'mark', 'skip', 'hide'][settings.aiMode], channels: {} };
+    for (const id of ids) out.channels[id] = { yours: aiMarks[id] === 1 ? 'AI' : aiMarks[id] === 0 ? 'not AI' : '-',
+      lists: AI_LISTS.filter(l => aiSets[l.id] && aiSets[l.id].has(id)).map(l => l.name + (settings[l.key] ? '' : ' (off)')) };
+    out.verdict = aiWhyAny(ids) || 'not AI';
+    out.lists = Object.fromEntries(AI_LISTS.map(l => [l.id, aiInfo[l.id] || 'not loaded']));
+    console.log('[am-bar] AI songs:', out);
+    return out;
+  };
+
+  /* the settings page "AI songs" (built by openSettings) */
+  let aiPanelRefresh = null;
+  const buildAiSettings = p => {
+    el('div', 'am-set-group', p).textContent = 'AI songs';
+    el('div', 'am-set-subhead', p).textContent = 'Filter';
+    const card = el('div', 'am-set-card', p);
+    const row = el('div', 'am-set-row', card);
+    el('div', 'am-set-label', row).textContent = 'AI-generated songs';
+    ui.seg(row, [['Off', 0], ['Mark', 1], ['Skip', 2], ['Hide', 3]], () => settings.aiMode,
+      v => { settings.aiMode = v; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists(); explain(); }, 'am-set-wide');
+    const note = el('div', 'am-set-note', card);
+    note.style.margin = '-4px 0 10px';
+    const explain = () => { note.textContent = ['No checks and no marks',
+      'An "AI" mark on songs by AI artists',
+      'Marked, and skipped when they start. Never a song you picked yourself',
+      'Skipped, and hidden from lists. In the queue and on your playlists they are dimmed, not hidden'][settings.aiMode]; };
+    explain();
+
+    el('div', 'am-set-subhead', p).textContent = 'Lists';
+    const lc = el('div', 'am-set-card', p);
+    const infos = [];
+    for (const l of AI_LISTS) {
+      const r = ui.toggle(lc, l.name, () => settings[l.key], v => { settings[l.key] = v; saveSettings(); aiScanAll(); aiLoadLists(); });
+      const lt = el('div', 'am-set-ltext'); r.prepend(lt); lt.append(r.querySelector('.am-set-label'));
+      infos.push([l, el('div', 'am-set-note', lt)]);
+    }
+    const act = el('div', 'am-set-row am-set-inline', lc);
+    const mine = el('div', 'am-set-note', act);
+    ui.button(act, 'Update now', () => aiLoadLists(true));
+    aiPanelRefresh = () => {
+      for (const [l, n] of infos) {
+        const i = aiInfo[l.id];
+        n.textContent = (i && i.count ? i.count.toLocaleString() + ' channels, updated ' + new Date(i.at).toLocaleDateString() : settings[l.key] ? 'Not downloaded yet (' + l.size + ')' : l.size + ' download') +
+          (i && i.error ? '. Last update failed: ' + i.error : '');
+      }
+      const v = Object.values(aiMarks);
+      mine.textContent = 'Your marks: ' + v.filter(x => x === 1).length + ' AI, ' + v.filter(x => x === 0).length + ' not AI. Set them in the 3-dot menus';
+    };
+    aiPanelRefresh();
+    const cr = el('div', 'am-set-note', p);
+    cr.style.margin = '8px 4px 0';
+    cr.textContent = 'The lists are downloaded and matched in your browser; nothing about what you play is sent. Lists by ' +
+      AI_LISTS.map(l => l.credit).join('; ') + '.';
+  };
+
+  const aiStyle = el('style', null, document.head);
+  aiStyle.textContent = `
+    .am-ai-badge { display: inline-flex; align-items: center; justify-content: center; height: 14px; padding: 0 3px; margin-left: 6px;
+      border-radius: 3px; background: rgb(255 255 255 / .82); color: #111; font: 700 9px/1 system-ui, sans-serif; letter-spacing: .02em;
+      vertical-align: middle; flex: none; cursor: help; }
+    .am-title.am-ai::before { content: "AI"; display: inline-block; padding: 0 3px; margin-right: 6px; border-radius: 3px;
+      background: rgb(255 255 255 / .82); color: #111; font: 700 calc(9px * var(--am-s, 1))/calc(14px * var(--am-s, 1)) system-ui, sans-serif;
+      vertical-align: 1px; }
+    .am-ai-hide { display: none !important; }
+    .am-ai-dim { opacity: .4; }
+  `;
+  const aiOff = () => {
+    aiStyle.remove();
+    document.querySelectorAll('.am-ai-badge').forEach(b => b.remove());
+    title.classList.remove('am-ai');
+    document.querySelectorAll('.am-ai-hide, .am-ai-dim').forEach(n => n.classList.remove('am-ai-hide', 'am-ai-dim'));
+  };
+  setTimeout(() => aiLoadLists(), 3000);
   /* ---------- look: custom font + custom background (settings "Font" / "Background", gradient maker) ---------- */
   // Small values live in localStorage ("am-look"). Files (font, image, gradient) are too big for it (about 5 MB in
   // total), so they go to IndexedDB, the browser's on-device database for this site.
@@ -2947,6 +3898,13 @@
     return {
       get: k => run('readonly', s => s.get(k)),
       set: (k, v) => run('readwrite', s => s.put(v, k)),
+      // the whole database gone (Misc > Remove all r1ytm data): closed first, so nothing holds it open
+      wipe: () => (dbp || Promise.resolve(null)).then(db => db && db.close(), () => {}).then(() => new Promise(res => {
+        dbp = Promise.reject(new Error('wiped'));
+        dbp.catch(() => {});
+        const r = indexedDB.deleteDatabase('r1ytm');
+        r.onsuccess = r.onerror = r.onblocked = () => res();
+      })),
     };
   })();
 
@@ -3676,8 +4634,17 @@
   };
 
   let gmEl = null;
+  let gmApi = null;              // while open: { surprise, close, painted() } (the tour shows the maker with it)
+  let gmOpening = false, gmAbort = false;   // reading the saved strokes; gmShut during that stops the open
+  // close the maker unsaved, also while it is still opening (the tour uses this)
+  const gmShut = () => {
+    if (gmApi) gmApi.close();
+    else if (gmOpening) gmAbort = true;
+  };
   const openGradientMaker = async onDone => {
+    if (gmOpening) { gmAbort = false; return; }   // asked again before it showed: keep that open going
     if (gmEl) return;
+    gmOpening = true; gmAbort = false;
     const g = Object.assign({}, GRAD_DEF, look.grad || {});
     const brush = { color: GM_COLORS[7], size: 220, soft: 70, flow: 35, mode: 'glow' };
     const PW = 1024, PH = Math.max(1, Math.round(PW * innerHeight / innerWidth));
@@ -3685,6 +4652,8 @@
     layer.width = PW; layer.height = PH;
     const pc = layer.getContext('2d', { willReadFrequently: true });
     let painted = false;
+    let changed = false;                     // painted in this visit: Apply lights up
+    const markChanged = () => { changed = true; root.classList.add('am-gm-changed'); };
     if (look.grad) {                           // editing: bring back the strokes
       try {
         const bm = await createImageBitmap(await idb.get('grad-paint'));
@@ -3692,6 +4661,8 @@
         painted = true;
       } catch {}
     }
+    gmOpening = false;
+    if (gmAbort) { gmAbort = false; return; }
 
     const root = el('div', 'am-gm', document.body);
     gmEl = root;
@@ -3753,6 +4724,7 @@
       brushDab(...last, pressure(e));
       root.classList.add('am-gm-drawing');
       painted = true;
+      markChanged();
       hint.style.opacity = '0';
       queue();
     });
@@ -3782,6 +4754,7 @@
         dab(Math.random() * PW, Math.random() * PH, PW * (0.35 + Math.random() * 0.5), cols[i % cols.length], 0.55, 0.2, 'glow');
       }
       painted = true;
+      markChanged();
       hint.style.opacity = '0';
       queue();
     };
@@ -3852,9 +4825,11 @@
       removeEventListener('resize', sizeView);
       root.remove();
       gmEl = null;
+      gmApi = null;
       for (const c of gmTmps) c.width = c.height = 0;      // free the work canvases
     };
     ui.button(foot, 'Cancel', close, 'am-set-plain');
+    gmApi = { surprise, close, painted: () => painted, changed: () => changed };
     const apply = el('button', 'am-set-btn am-set-primary', foot);
     apply.textContent = 'Apply';
     apply.addEventListener('click', async () => {
@@ -3973,6 +4948,12 @@
     .am-gm.am-gm-drawing .am-gm-panel { opacity: .15; pointer-events: none; }
     .am-gm-panel.am-gm-min .am-gm-body { display: none; }
     .am-gm-panel .am-set-head { margin-bottom: 0; }
+    /* Cancel and Apply stay in sight at the bottom of the panel; Apply lights up once something is painted */
+    .am-gm-panel .am-set-foot { position: sticky; bottom: -14px; z-index: 5; margin: 12px -14px -14px; padding: 10px 14px 14px;
+      background: rgb(28 28 30); border-radius: 0 0 22px 22px; }
+    .am-gm-panel .am-set-primary { transition: box-shadow .3s, background .3s; }
+    .am-gm-changed .am-gm-panel .am-set-primary { background: #22e06b; color: #04150a;
+      box-shadow: 0 0 0 3px rgb(34 224 107 / .25), 0 0 18px rgb(34 224 107 / .45); }
     .am-gm-sw { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
     .am-gm-dot { all: unset; aspect-ratio: 1; border-radius: 50%; cursor: pointer;
       box-shadow: inset 0 0 0 1px rgb(255 255 255 / .25); transition: scale .12s; }
@@ -4760,6 +5741,7 @@
   let sleepIdx = 0, sleepAt = 0, sleepTitle = '', sleepSkip = false;
   const inerted = new Set();     // page elements we made inert
   let zenUi = {};                // the live session elements
+  let zenPreview = false;        // opened from the tour: no limit, never saved, the tour stays on top
 
   const readZen = () => { try { return JSON.parse(store.get(ZEN_KEY, 'null')); } catch { return null; } };
   const zenMins = () => {
@@ -4889,7 +5871,7 @@
   // everything else on the page becomes inert (no clicks, no focus); re-checked every tick for new popups
   const inertPage = () => {
     for (const n of document.body.children) {
-      if (n === zenEl || n.inert || n.tagName === 'SCRIPT' || n.tagName === 'STYLE') continue;
+      if (n === zenEl || n === tourEl || n.inert || n.tagName === 'SCRIPT' || n.tagName === 'STYLE') continue;
       n.inert = true;
       inerted.add(n);
     }
@@ -4903,7 +5885,16 @@
     fitZen();
   }, delay);
 
+  // in the tour: straight to the session, with no lock and no setup screen (nobody gets locked out by trying it)
+  const openZenPreview = () => {
+    if (zenEl) return;
+    closeMenu();
+    closeSettings();
+    zenPreview = true;
+    startZen(0, Date.now());
+  };
   const openZen = async () => {
+    if (tourEl) { openZenPreview(); return; }
     if (zenEl) return;
     closeMenu();
     closeSettings();
@@ -4959,7 +5950,7 @@
   const startZen = async (until, start = Date.now()) => {
     zenUntil = until;
     zenStart = start;
-    store.set(ZEN_KEY, JSON.stringify({ until, start }));
+    if (!zenPreview) store.set(ZEN_KEY, JSON.stringify({ until, start }));     // a reload brings it back
     const old = zenEl;
     zenMode = 'on';
     zenShown = '';
@@ -5012,7 +6003,7 @@
   const closeZen = () => {
     if (!zenEl) return;
     const z = zenEl, wasOn = zenMode === 'on';
-    zenEl = null; zenMode = null; zenUi = {};
+    zenEl = null; zenMode = null; zenUi = {}; zenPreview = false;
     clearTimeout(zenTick);
     sleepIdx = 0; sleepAt = 0;
     html.classList.remove('am-zen-on');
@@ -5344,7 +6335,7 @@
   // keys: nothing reaches YTM while the overlay is up. Space / K play-pause and Shift+N skips in a session; Escape leaves the setup
   // screen, or the session once it's unlocked; Enter in the minutes box begins.
   const zenKeys = e => {
-    if (!zenEl) return;
+    if (!zenEl || zenPreview && tourEl) return;          // the tour's keys (tour.js): Esc ends both
     e.stopImmediatePropagation();
     if (e.type !== 'keydown') return;
     const inInput = e.target && e.target.tagName === 'INPUT';
@@ -5361,7 +6352,7 @@
   };
   for (const type of ['keydown', 'keyup', 'keypress']) addEventListener(type, zenKeys, true);
   // keep focus inside
-  const zenFocus = e => { if (zenEl && !zenEl.contains(e.target)) zenEl.focus({ preventScroll: true }); };
+  const zenFocus = e => { if (zenEl && !zenEl.contains(e.target) && !(tourEl && tourEl.contains(e.target))) zenEl.focus({ preventScroll: true }); };
   addEventListener('focusin', zenFocus, true);
   const zenResize = () => fitZen();
   addEventListener('resize', zenResize);
@@ -5389,7 +6380,7 @@
     .am-zen.am-zen-black .am-zc, .am-zen.am-zen-black .am-zctl { visibility: hidden; }
     /* power: nothing behind zen is styled, laid out or painted (GIF backgrounds, blur, the video's picture...);
        the elements stay in the page, so playback and YTM's state carry on */
-    html.am-zen-on body > :not(.am-zen) { content-visibility: hidden !important; }
+    html.am-zen-on body > :not(.am-zen, .am-tour) { content-visibility: hidden !important; }
 
     .am-zc { position: absolute; left: var(--zx); right: var(--zx); top: 46%; translate: 0 -50%; }
     .am-zl { white-space: nowrap; }
@@ -5957,13 +6948,1073 @@
       if (++n >= HQ_PER_TICK) break;
     }
   };
+  /* ---------- tour: a guided walk through every feature, on the real page ---------- */
+  // Who sees what: every step has an id, and the ids already seen are kept (localStorage "am-tour-seen"). After the page
+  // loads, the steps not seen yet are shown: all of them on a first install (and on the first version with the tour),
+  // later only the ones added since. "Later" keeps them for the next page load;
+  // "Skip tour", the close button, Esc and finishing mark them as seen. Settings > Misc > Updates replays all of it.
+  // Console: amTour() the full tour, amTour('2.0.0') as an update from that version would show it.
+  // It starts on a page of tiles, one per chapter. In a step, the parts pointed at are cut out of the dark cover and
+  // stay live: the user clicks, drags and points at the real bar and settings and sees the change. Everything else is
+  // under the cover. A step can ask for something to try (try.done() turns it green), carry its own controls
+  // (controls(box)), or wait for a song (the "play" step comes first while nothing is loaded and moves on by itself).
+  // This file is before changelog.js and keys.js in SECTIONS: its key listener must come before theirs, so anything
+  // from a later file is only used inside functions.
+  const TOUR_SEEN_KEY = 'am-tour-seen';
+  const TOUR_FRESH_KEY = 'am-tour-fresh';      // '1': this browser had no r1ytm before the tour, so nothing is "new" to it
+  const TOUR_FULL_KEY = 'am-tour-full';       // '1': the whole tour was done or skipped once; before that, every step is shown
+  const TOUR_FIRST = '2.0.0';                  // the first version with the tour: an update from before it shows everything
+  const TOUR_WAIT_MS = 2500;
+  const TOUR_KEYS_KEY = 'am-tour-keys';        // '1': the arrow keys were used, so the hint under the card is gone                   // after the page loads
+  // worked out now, before any file below writes its own keys
+  const tourFresh = store.get(TOUR_SEEN_KEY, null) === null && (store.get(TOUR_FRESH_KEY, '') === '1' ||
+    ['am-settings', 'am-look', 'am-seen-version'].every(k => store.get(k, null) === null));
+  if (tourFresh) store.set(TOUR_FRESH_KEY, '1');
+
+  // the shortcut of an action (keys.js), as text; '' when it has none
+  const tourKey = id => {
+    const a = ACTIONS.find(x => x.id === id);
+    return a && keyOf(a) ? showCombo(keyOf(a)) : '';
+  };
+  // our sidebar entry with that label. YTM keeps the other sidebar (expanded or collapsed) too, partly off-screen:
+  // the one most on screen wins
+  const tourGuide = label => {
+    let best = null, most = 0;
+    for (const g of document.querySelectorAll('.am-guide')) {
+      const t = g.querySelector('.am-guide-title');
+      if (!t || t.textContent !== label) continue;
+      const r = g.getBoundingClientRect();
+      const seen = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+      if (seen > most && getComputedStyle(g).visibility !== 'hidden') { most = seen; best = g; }
+    }
+    return best;
+  };
+  // a part of the gradient maker's panel: its heading and its card
+  const tourGmPart = label => {
+    if (!gmEl) return [];
+    const head = [...gmEl.querySelectorAll('.am-set-group')].find(n => n.textContent.trim() === label);
+    return head ? [head, head.nextElementSibling] : [];
+  };
+  // the gradient maker for a step: opened if it isn't, its panel scrolled to that part
+  // the maker's Apply, once something was painted: cut out with the step so it can be pressed
+  const tourGmApply = () => gmApi && gmApi.changed() && gmEl ? [gmEl.querySelector('.am-gm-panel .am-set-primary')].filter(Boolean) : [];
+  const tourGmOpen = part => {
+    openGradientMaker();             // Apply saves and shows it as the background by itself
+    if (!part) return;
+    let tries = 0;
+    const go = () => {                    // it builds after reading the saved strokes: wait for the part
+      const nodes = tourGmPart(part);
+      if (!nodes.length) { if (++tries < 40) setTimeout(go, 50); return; }
+      // the box that scrolls: the nearest one up from the part with more inside than it shows
+      let body = nodes[0].parentElement;
+      while (body && body !== gmEl && !(body.scrollHeight > body.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(body).overflowY))) body = body.parentElement;
+      if (!body || body === gmEl) return;
+      const b = body.getBoundingClientRect(), t = nodes[0].getBoundingClientRect(), e = (nodes[1] || nodes[0]).getBoundingClientRect();
+      const h = e.bottom - t.top;
+      const to = body.scrollTop + (h < b.height - 24 ? t.top - b.top - (b.height - h) / 2 : t.top - b.top - 12);
+      body.scrollTo({ top: Math.max(0, to), behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+    };
+    go();
+  };
+  // YTM's logo at the top left (the "R1ytm logo" setting changes it): its link, with our name in it when on
+  const tourLogo = () => {
+    const img = document.querySelector('ytmusic-nav-bar img.logo') || document.querySelector('ytmusic-nav-bar :is(.left-content, #left-content) a img');
+    return img && (img.closest('a') || img);
+  };
+  const tourIdle = () => bar.classList.contains('am-idle');
+  // the first song on the page that can be played: its play button
+  const tourPlayable = () => [...document.querySelectorAll('ytmusic-app-layout ytmusic-play-button-renderer')].find(b => {
+    const r = b.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && !b.closest('ytmusic-player-page');
+  });
+
+  // the chapters: the tiles on the first page. w / h: the tile's size in grid cells
+  const TOUR_CHAPTERS = {
+    'The bar': { color: '#fa586a', w: 2, h: 1, icon: P.play },
+    'Set it up': { color: '#2d89ef', w: 1, h: 1,
+      icon: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z' },
+    'Look': { color: '#9f00a7', w: 1, h: 1,
+      icon: 'M12 3a9 9 0 000 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z' },
+    'Sound': { color: '#00a300', w: 2, h: 1, icon: 'M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z' },
+    'AI songs': { color: '#da532c', w: 1, h: 1, icon: MI.ai[1] },
+    'Zen': { color: '#2b2b30', w: 1, h: 1,
+      icon: 'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 01-4.4 2.26 5.4 5.4 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z' },
+    'More': { color: '#00aba9', w: 1, h: 2,
+      icon: 'M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z' },
+  };
+
+  // a row of choices inside the card (the layout step)
+  const tourSeg = (box, label, options, now, pick) => {
+    const row = el('div', 'am-tour-ctl', box);
+    el('div', 'am-tour-ctl-label', row).textContent = label;
+    const seg = el('div', 'am-tour-seg', row);
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', label);
+    const btns = options.map(([t, v]) => {
+      const b = el('button', 'am-tour-segbtn', seg);
+      b.type = 'button';
+      b.textContent = t;
+      b.addEventListener('click', () => { pick(v); show(); tour && (tour.tried = true); });
+      return [b, v];
+    });
+    const show = () => { for (const [b, v] of btns) { const on = now() === v; b.classList.toggle('am-on', on); b.setAttribute('aria-pressed', on); } };
+    show();
+  };
+
+  /* The steps, in order. id: its name, what "seen" remembers (give a step rewritten for a big change a new id).
+     since: the version that added the feature; until: the version that removed it; replaces: the id of an older step.
+     ch: chapter (a key of TOUR_CHAPTERS). text: one short line (or a function giving it). Keep it short: the user
+     finds the rest out by trying.
+     target(): elements to point at, cut out together; none or not on screen: a card in the middle. whole: the window.
+     set: { cat, rows, sub } a settings category by its label, to open for the step; rows / sub narrow the cut-out.
+     also(): more elements, each cut out on its own (the bar, to see a setting change it).
+     try: { text, done() } something to do; done() true turns it green.
+     controls(box): its own buttons in the card. before(): sets the page up and returns what undoes it.
+     when(): asked each time the step comes up; false skips it. auto: moves on by itself when try.done() turns true.
+     zen: shown over a Zen preview (opened for it, closed after). */
+  const TOUR_STEPS = [
+    { id: 'play', since: '1.0.0', ch: 'The bar', title: 'Play any song',
+      text: 'The bar comes alive with music. Pick anything on the page.',
+      when: () => tourIdle(),
+      whole: true,                                          // the whole window is open: no cover at all
+      controls: box => {
+        const b = el('button', 'am-set-btn am-tour-big', box);
+        b.type = 'button';
+        b.textContent = 'Play something for me';
+        b.addEventListener('click', () => {
+          const p = tourPlayable();
+          if (p) p.click(); else toast('Pick a song on the page');
+        });
+      },
+      try: { text: 'Waiting for a song…', done: () => !tourIdle() } },
+    { id: 'bar', since: '1.0.0', ch: 'The bar', title: 'Your new bar',
+      text: 'Play, skip, shuffle, repeat. Drag the line to seek.',
+      target: () => [bar],
+      try: { text: 'Click the art to open the player', done: () => document.documentElement.classList.contains('am-player-open') } },
+    { id: 'song', since: '1.0.0', ch: 'The bar', title: 'Links everywhere',
+      text: 'Title, artist and album take you there. The heart likes it.',
+      when: () => formNow !== 'rail',                       // upright: the title is in the tape, not beside the art
+      target: () => [art, info, likeBtn] },
+    { id: 'layouts', since: '1.8.0', ch: 'The bar', title: 'Put it anywhere',
+      text: 'Pick a side and a shape.',
+      when: () => !isMobile(),
+      target: () => [bar],
+      controls: box => {
+        tourSeg(box, 'Side', POS_NAMES.map((n, i) => [n, i]), () => settings.barPos, v => setBarPos(v));
+        tourSeg(box, 'Shape', LAYOUTS.map(m => [m[0].toUpperCase() + m.slice(1), m]), () => layoutNow,
+          m => { applyMode(m); placeBar(); hideBase(); });
+      } },
+    { id: 'peek', since: '1.9.4', ch: 'The bar', title: "What's next?",
+      text: 'The bar can show you the next song.',
+      when: () => !isMobile() && !!settings.peek,
+      target: () => [nextBtn, peekOn ? peekEl : null],
+      try: { text: 'Point at ⏭', done: () => peekOn } },
+    { id: 'tape', since: '1.9.0', ch: 'The bar', title: 'The tape',
+      text: 'An upright bar keeps the song details in a tape.',
+      when: () => formNow === 'rail',
+      target: () => [artBox, flyOn ? flyIn : null],
+      try: { text: 'Point at the art', done: () => flyOn } },
+    { id: 'volume', since: '1.9.3', ch: 'The bar', title: 'Volume',
+      text: 'Scroll on the speaker to change it. Click to mute.',
+      target: () => [volWrap],
+      try: { text: 'Point at the speaker', done: () => volWrap.matches(':hover, :focus-within') } },
+    { id: 'menu', since: '1.2.0', ch: 'The bar', title: 'The ⋯ menu',
+      text: 'Play next, save, share, speed and more. Right-click any song for the same.',
+      target: () => [moreBtn, menuEl],
+      before: () => () => closeMenu(),
+      try: { text: 'Open it', done: () => !!menuEl } },
+    { id: 'panels', since: '1.0.0', ch: 'The bar', title: 'Lyrics and Up next',
+      text: 'Open one. Click it again to close.',
+      target: () => [lyricsBtn, queueBtn] },
+
+    { id: 'settings', since: '1.3.0', ch: 'Set it up', title: 'Settings live here',
+      text: () => 'The r1ytm entry in the sidebar' + (tourKey('settings') ? ', or ' + tourKey('settings') : '') + '.',
+      target: () => [tourGuide('r1ytm')], side: 'right' },
+    { id: 'behavior', since: '1.9.4', ch: 'Set it up', title: 'Auto-hide',
+      text: 'The bar hides until you need it.',
+      set: { cat: 'Bar & menus', rows: ['Auto-hide', 'Hide after', 'Show on a new song'] }, also: () => [bar] },
+    { id: 'glass', since: '1.3.0', ch: 'Set it up', title: 'Glass',
+      text: 'Drag a slider and watch the bar.',
+      set: { cat: 'Bar & menus', rows: ['Bar opacity', 'Bar blur', 'Bar size'] }, also: () => [bar] },
+
+    { id: 'presets', since: '1.9.5', ch: 'Look', title: 'One-click looks',
+      text: 'Try one. You can always come back.',
+      set: { cat: 'Look', sub: 'Presets' }, also: () => [bar] },
+    { id: 'art', since: '1.9.5', ch: 'Look', title: 'Art and motion',
+      text: 'Sharper art, a glow from the cover, and how fast things move.',
+      set: { cat: 'Look', rows: ['High-quality art', 'Art circle', 'Animations', 'Animation speed'] } },
+    { id: 'visualiser', since: '2.0.0', ch: 'Look', title: 'Visualiser',
+      text: 'The music dances out of the bar. Pick a style and a color.',
+      set: { cat: 'Look', rows: ['Visualiser', 'Style', 'Color', 'Custom color'] }, also: () => [bar],
+      try: { text: 'Turn it on', done: () => !!settings.visualiser } },
+    { id: 'visualiser-feel', since: '2.0.0', ch: 'Look', title: 'Make it move your way',
+      text: 'Where it shows, how many bars, a glow, how smooth, how tall.',
+      set: { cat: 'Look', rows: ['Only on the player page', 'Count', 'Width', 'From the middle', 'Glow', 'Smoothing', 'Height', 'Opacity'] }, also: () => [bar] },
+    { id: 'font', since: '1.5.0', ch: 'Look', title: 'Your font',
+      text: 'From your device, Google Fonts or a file.',
+      set: { cat: 'Font' }, also: () => [bar] },
+    { id: 'background', since: '1.5.0', ch: 'Look', title: 'Your background',
+      text: 'A color, a picture, a GIF or a gradient you paint.',
+      set: { cat: 'Background' },
+      // opening the gradient maker here (Gradient, or Edit) goes on to the maker's steps
+      auto: true, try: { text: 'Open the gradient maker', done: () => !!gmEl } },
+
+    // the gradient maker, opened for these steps (gm: true) and closed unsaved after them (Apply still saves)
+    { id: 'gm-paint', since: '1.5.0', ch: 'Look', title: 'Paint a gradient', gm: true, corner: 'left',
+      text: 'Drag anywhere to paint light. The strokes melt into one gradient.',
+      target: () => [gmEl && gmEl.querySelector('.am-gm-view')],
+      controls: box => {
+        const b = el('button', 'am-set-btn am-tour-big', box);
+        b.type = 'button';
+        b.textContent = 'Surprise me';
+        b.addEventListener('click', () => { if (gmApi) gmApi.surprise(); });
+      },
+      also: tourGmApply,
+      try: { text: 'Paint a stroke', done: () => !!gmApi && gmApi.changed() } },
+    { id: 'gm-brush', since: '1.5.0', ch: 'Look', title: 'Your brush', gm: 'Brush', side: 'left',
+      text: 'Glow adds light, Paint covers, Erase takes away. Pick a color and a size.',
+      target: () => tourGmPart('Brush'), also: tourGmApply },
+    { id: 'gm-effects', since: '1.5.0', ch: 'Look', title: 'Effects', gm: 'Effects', side: 'left',
+      text: 'Mix, color, bloom, grain and a vignette, on the whole picture.',
+      target: () => tourGmPart('Effects'), also: tourGmApply },
+    { id: 'gm-glass', since: '1.5.0', ch: 'Look', title: 'Glass on top', gm: 'Glass', side: 'left',
+      text: 'Look at it through frosted, reeded, tiled or wavy glass. Apply makes it your background.',
+      target: () => tourGmPart('Glass'), also: tourGmApply },
+
+    { id: 'sound', since: '2.0.0', ch: 'Sound', title: 'Shape the sound',
+      text: 'One pad: warm ↔ bright, mids up ↕ down.',
+      set: { cat: 'Sound', sub: 'Equalizer' },
+      try: { text: 'Drag the dot', done: () => !!settings.eqOn && !!(settings.eqX || settings.eqY) } },
+    { id: 'spatial', since: '2.0.0', ch: 'Sound', title: 'Spatial sound',
+      text: 'A wider sound with a little room. Best on headphones.',
+      set: { cat: 'Sound', sub: 'Spatial sound' },
+      try: { text: 'Turn it on', done: () => !!settings.spatialOn } },
+    { id: 'speed', since: '1.9.3', ch: 'Sound', title: 'Speed and pitch',
+      text: 'From 0.5× to 2×. Keep pitch off for nightcore.',
+      set: { cat: 'Sound', rows: ['Speed', 'Keep pitch'] } },
+
+    { id: 'ai-songs', since: '2.0.0', ch: 'AI songs', title: 'AI songs',
+      text: 'Mark them, skip them or hide them.',
+      set: { cat: 'AI songs' } },
+
+    { id: 'zen', since: '1.6.0', ch: 'Zen', title: 'Zen mode',
+      text: () => 'Just the song, full screen' + (tourKey('zen') ? '. Or press ' + tourKey('zen') : '') + '. In the tour it never locks.',
+      target: () => [tourGuide('Zen')], side: 'right',
+      auto: true, try: { text: 'Click Zen', done: () => !!zenEl } },
+    // inside a Zen preview (zen.js: openZenPreview): no lock, not saved, closed when the tour moves on
+    { id: 'zen-card', since: '1.6.0', ch: 'Zen', title: 'A title card', zen: true,
+      text: 'The song playing now, big. It changes with every song.',
+      target: () => [zenEl && zenEl.querySelector('.am-zc')] },
+    { id: 'zen-lock', since: '1.6.0', ch: 'Zen', title: 'Locked in', zen: true,
+      text: 'Pause, next and a sleep timer. Close stays locked for the minutes you pick, so you stay with the music.',
+      target: () => [zenEl && zenEl.querySelector('.am-zctl')] },
+    { id: 'zen-look', since: '1.7.0', ch: 'Zen', title: 'Make Zen yours',
+      text: () => hasBetterLyrics() ? 'Layouts, fonts, and the line being sung.' : 'Layouts, fonts and what shows.',
+      set: { cat: 'Zen' } },
+
+    { id: 'keys', since: '1.9.4', ch: 'More', title: 'Shortcuts',
+      text: () => (tourKey('palette') ? tourKey('palette') + ' does anything. ' : '') + 'Set your own keys here.',
+      when: () => !isMobile(),
+      set: { cat: 'Shortcuts' } },
+    { id: 'sharing', since: '1.9.4', ch: 'More', title: 'Share a song',
+      text: 'Links that play right in Discord.',
+      set: { cat: 'Misc', rows: ['Copy link as'] } },
+    { id: 'backup', since: '1.9.3', ch: 'More', title: 'Back up',
+      text: 'Your whole setup in one file.',
+      set: { cat: 'Misc', rows: ['Export settings', 'Import settings'] } },
+    { id: 'logo', since: '1.9.1', ch: 'More', title: 'The R1ytm logo',
+      text: 'Puts R1ytm next to the Music mark, top left.',
+      when: () => !isMobile(),
+      set: { cat: 'Misc', rows: ['R1ytm logo'] }, also: () => [tourLogo()].filter(Boolean) },
+    { id: 'extras', since: '1.9.1', ch: 'More', title: 'Small extras',
+      text: 'Vinyl, a spinning record. Pop, a player page that grows out of the bar.',
+      when: () => !isMobile(),
+      set: { cat: 'Misc', rows: ['Vinyl', 'Spin', 'Player page pop'] }, also: () => [bar] },
+  ];
+
+  /* which steps */
+  // ids seen before the whole tour was taken once (test builds) don't count: a user from 1.9 gets the whole tour
+  const tourSeen = () => {
+    if (store.get(TOUR_FULL_KEY, '') !== '1') return new Set();
+    try { const a = JSON.parse(store.get(TOUR_SEEN_KEY, '[]')); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); }
+  };
+  const tourValid = () => {
+    const list = TOUR_STEPS.filter(s => !s.until || cmpV(VERSION, s.until) < 0);
+    const old = new Set(list.map(s => s.replaces));
+    return list.filter(s => !old.has(s.id));
+  };
+  // a step that isn't offered now (when) still counts as seen once the tour is done: it must not bring the tour back
+  const tourMark = () => {
+    const seen = tourSeen();
+    for (const s of tourValid()) seen.add(s.id);
+    store.set(TOUR_SEEN_KEY, JSON.stringify([...seen]));
+    store.set(TOUR_FULL_KEY, '1');
+  };
+  // "play" is a helper, never news on its own
+  const tourUnseen = () => { const seen = tourSeen(); return tourValid().filter(s => !seen.has(s.id) && s.id !== 'play'); };
+  // the tour takes over from the "What's new" popup (changelog.js asks)
+  const tourDue = () => settings.tourAuto !== 0 && tourUnseen().length > 0;
+
+  /* geometry: everything in window pixels, { left, top, right, bottom } */
+  const tourShown = n => {
+    if (!n || !n.isConnected) return false;
+    const r = n.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && getComputedStyle(n).visibility !== 'hidden';
+  };
+  const tourRect = (nodes, clip, dy = 0) => {
+    const c = clip || { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    let u = null;
+    for (const n of nodes) {
+      if (!tourShown(n)) continue;
+      const r = n.getBoundingClientRect();
+      const x = { left: Math.max(r.left, c.left, 0), top: Math.max(r.top + dy, c.top, 0),
+        right: Math.min(r.right, c.right, innerWidth), bottom: Math.min(r.bottom + dy, c.bottom, innerHeight) };
+      if (x.right - x.left < 2 || x.bottom - x.top < 2) continue;
+      u = u ? { left: Math.min(u.left, x.left), top: Math.min(u.top, x.top), right: Math.max(u.right, x.right), bottom: Math.max(u.bottom, x.bottom) } : x;
+    }
+    return u;
+  };
+  const tourPad = (t, p = 6) => t && { left: Math.max(2, t.left - p), top: Math.max(2, t.top - p),
+    right: Math.min(innerWidth - 2, t.right + p), bottom: Math.min(innerHeight - 2, t.bottom + p) };
+  // where the card goes: beside the target on the side asked for (or the first with room), else the corner or edge
+  // that covers the least of it
+  const tourSpot = (t, w, h, prefer) => {
+    const W = innerWidth, H = innerHeight, m = 14, g = 16;
+    const inX = x => Math.max(m, Math.min(W - w - m, x)), inY = y => Math.max(m, Math.min(H - h - m, y));
+    if (!t) return [inX((W - w) / 2), inY((H - h) / 2)];
+    const cx = (t.left + t.right) / 2 - w / 2, cy = (t.top + t.bottom) / 2 - h / 2;
+    const room = { top: t.top - g - m - h, bottom: H - t.bottom - g - m - h, left: t.left - g - m - w, right: W - t.right - g - m - w };
+    const at = { top: [inX(cx), t.top - g - h], bottom: [inX(cx), t.bottom + g], left: [t.left - g - w, inY(cy)], right: [t.right + g, inY(cy)] };
+    const side = [prefer, 'top', 'bottom', 'right', 'left'].find(s => s && room[s] >= 0);
+    if (side) return [...at[side], side];
+    const spots = [[W - w - m, H - h - m], [m, H - h - m], [W - w - m, m], [m, m], [inX(cx), H - h - m], [inX(cx), m]];
+    const cover = ([x, y]) => Math.max(0, Math.min(x + w, t.right) - Math.max(x, t.left)) * Math.max(0, Math.min(y + h, t.bottom) - Math.max(y, t.top));
+    return spots.reduce((a, b) => cover(b) < cover(a) ? b : a).map((v, i) => i ? inY(v) : inX(v));
+  };
+  // the dark cover with the holes cut out: a clip-path, so clicks in a hole reach the page under it
+  const tourRound = (r, k) => {
+    const w = r.right - r.left, h = r.bottom - r.top;
+    k = Math.min(k, w / 2, h / 2);
+    return `M${r.left + k} ${r.top}H${r.right - k}A${k} ${k} 0 0 1 ${r.right} ${r.top + k}V${r.bottom - k}` +
+      `A${k} ${k} 0 0 1 ${r.right - k} ${r.bottom}H${r.left + k}A${k} ${k} 0 0 1 ${r.left} ${r.bottom - k}V${r.top + k}` +
+      `A${k} ${k} 0 0 1 ${r.left + k} ${r.top}Z`;
+  };
+
+  /* the run */
+  let tourEl = null;               // the overlay while the tour runs
+  let tour = null;                 // { pages, i, undo, sheet, found, back, tried, doneAt }
+  let tourTimer = 0, tourRaf = 0;
+  const tourUi = {};
+
+  // the settings, for a step: opened (quietly) if closed, on the category with that label; false when there is none
+  const tourSheetOpen = spec => {
+    const fresh = !setEl;                 // just opened: shown in place at once, no glide through the whole page
+    if (!setEl) {
+      tour.sheet = { cat: setCat };
+      openSettings(true);
+    }
+    if (!setEl) return false;
+    const find = (sel, t) => [...setEl.querySelectorAll(sel)].find(n => n.textContent.trim() === t);
+    let nav = find('.am-set-navbtn', spec.cat);
+    const head = find('.am-set-group', spec.cat) || find('.am-set-subhead', spec.cat);
+    if (!nav && !head) return false;
+    if (!nav && head && head.closest('.am-set-section')) {
+      const g = head.closest('.am-set-section').querySelector('.am-set-group');
+      nav = g && find('.am-set-navbtn', g.textContent.trim());
+    }
+    // the same page as the step before: stays where it is and glides on; another page: shown from where it starts
+    const same = !fresh && nav && nav.classList.contains('am-on');
+    if (nav && !nav.classList.contains('am-on')) nav.click();        // only shows that page of the panel
+    tourSheetScroll(spec, same);
+    return true;
+  };
+  // scroll the settings so the whole of what a step points at shows: in the middle when it fits, its top otherwise.
+  // smooth: glide there (from one step to the next on the same page); else jump (a page just opened)
+  const tourSheetScroll = (spec, smooth) => {
+    tour.sheetEl = setEl;
+    const nodes = tourSheetNodes(spec).filter(Boolean);
+    const box = nodes[0] && nodes[0].closest('.am-set-pane, .am-set');
+    if (!box || nodes[0] === box) return;
+    const r = tourRect(nodes, { left: -1e5, top: -1e5, right: 1e5, bottom: 1e5 }) || null;
+    let top = Infinity, bottom = -Infinity;
+    for (const n of nodes) { const q = n.getBoundingClientRect(); top = Math.min(top, q.top); bottom = Math.max(bottom, q.bottom); }
+    if (!r && !isFinite(top)) return;
+    const b = box.getBoundingClientRect(), room = b.height - 24;
+    const want = box.scrollTop + (bottom - top <= room ? top - b.top - (b.height - (bottom - top)) / 2 : top - b.top - 12);
+    const to = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, Math.round(want)));
+    if (Math.abs(to - box.scrollTop) < 2) return;
+    tour.scrollGoal = { box, to };        // the highlight goes where the rows end up (tourHoles), and they glide into it
+    box.scrollTo({ top: to, behavior: smooth && !reduceMotion.matches ? 'smooth' : 'auto' });
+  };
+  // the parts of the open settings a step points at: its rows, its card (sub), or the whole category
+  const tourSheetNodes = spec => {
+    if (!setEl) return [];
+    const visible = n => n.getClientRects().length > 0;
+    if (spec.rows) {
+      const rows = [...setEl.querySelectorAll('.am-set-label')].filter(n => spec.rows.includes(n.textContent) && visible(n))
+        .map(n => n.closest('.am-set-row') || n);
+      if (rows.length) return rows;
+    }
+    const heads = [...setEl.querySelectorAll('.am-set-subhead, .am-set-group')].filter(visible);
+    const label = spec.sub || spec.cat;
+    const head = heads.find(n => n.textContent.trim() === label);
+    // a card inside a category (sub, or a label that is a card's heading): the heading and its card
+    if (head && (spec.sub || head.matches('.am-set-subhead'))) return [head, head.nextElementSibling];
+    const pane = setEl.querySelector('.am-set-pane');
+    if (pane) return [pane];
+    if (!head) return [];
+    const out = [head];
+    for (let n = head.nextElementSibling; n && !n.matches('.am-set-group, .am-set-foot'); n = n.nextElementSibling) out.push(n);
+    return out;
+  };
+  const tourSheetClose = () => {
+    if (!tour.sheet) return;
+    closeSettings();
+    setCat = tour.sheet.cat;
+    tour.sheet = null;
+  };
+
+  // the holes now: [main, ...also], each a box or null. main null: a card in the middle
+  const tourHoles = () => {
+    const page = tour.pages[tour.i], s = page.step;
+    if (!s || isMobile()) return [null];
+    if (s.whole) return [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight, k: 0 }];
+    let main = null;
+    if (s.set) {
+      if (tour.found && setEl) {
+        const nodes = tourSheetNodes(s.set);
+        const box = nodes[0] && nodes[0].closest('.am-set-pane, .am-set');
+        // still gliding there: where the rows will be once it stops (a user's own scroll ends it)
+        const goal = tour.scrollGoal;
+        let dy = 0;
+        if (goal && goal.box === box && Math.abs(box.scrollTop - goal.to) > 1 && !tour.userScrolled) dy = box.scrollTop - goal.to;
+        else tour.scrollGoal = null;
+        main = tourRect(nodes, box && box.getBoundingClientRect(), dy);
+      }
+    } else if (s.target) main = tourRect(s.target());
+    const isBar = s.target && !s.set && (s.target()[0] === bar || bar.contains(s.target()[0] || null));
+    main = tourPad(main);
+    const out = [main && Object.assign(main, { k: isBar && formNow === 'rail' || s.target && s.target()[0] === bar ? 26 : 14 })];
+    if (s.also && !tourIdle()) for (const n of s.also()) {
+      const r = tourPad(tourRect([n]));
+      if (r && !(main && r.left >= main.left && r.right <= main.right && r.top >= main.top && r.bottom <= main.bottom)) out.push(Object.assign(r, { k: 26 }));
+    }
+    return out;
+  };
+  // put the cover, the rings and the card in place. Runs a few times a second: the targets move (a menu opens, the
+  // bar moves to another side, settings scroll)
+  const tourPlace = () => {
+    if (!tourEl) return;
+    if (zenEl && !zenPreview || isFullscreen()) { endTour('later'); return; }
+    // auto-hide: the bar stays while the tour is on, but on the Auto-hide step itself, so it can be seen working
+    if (!(tour.pages[tour.i].step && tour.pages[tour.i].step.id === 'behavior')) revealBar(1500);
+    if (bar.classList.contains('am-autohid')) syncAutoHide();
+    const { dim, rings, card } = tourUi;
+    const page = tour.pages[tour.i], s = page.step;
+    if (page.kind === 'home') return;
+    // Zen opened from somewhere else (its shortcut, the sidebar) on another step: on to the Zen steps
+    if (zenPreview && !(s && (s.zen || s.id === 'zen'))) {
+      const z = tour.pages.findIndex(p => p.step && p.step.zen);
+      if (z >= 0) { tourShow(z); return; }
+    }
+    // the settings were built again (a preset, Reset): back to what the step points at
+    if (s && s.set && tour.found && setEl && tour.sheetEl !== setEl) tourSheetScroll(s.set, false);
+
+    // something to try: done turns it green, and "play" moves on by itself
+    if (s && s.try) {
+      const done = !!s.try.done();
+      if (done !== tourUi.tryRow.classList.contains('am-done')) {
+        tourUi.tryRow.classList.toggle('am-done', done);
+        tourUi.tryText.textContent = done ? (s.id === 'play' ? 'Nice. Here we go.' : 'Nice!') : s.try.text;
+        tourUi.main.classList.toggle('am-tour-pulse', done);
+      }
+      if (done && (s.id === 'play' || s.auto) && !tour.doneAt) {
+        tour.doneAt = setTimeout(() => { if (tour && tour.pages[tour.i] === page) tourNext(1); }, 900);
+      }
+    }
+
+    const holes = tourHoles();
+    const W = innerWidth, H = innerHeight;
+    // the cut-outs as drawn: each eases toward where its target is now (the cover and its outline together, every
+    // frame). A new step glides there; a scroll is followed softly, never snapped. Reduced motion: at once
+    const real = holes.filter(Boolean);
+    const now0 = performance.now(), dt = Math.min(64, now0 - (tour.frameAt || now0)) / 1000;
+    tour.frameAt = now0;
+    // a critically damped spring for each edge: it starts slowly, speeds up and settles without overshooting, so no
+    // frame jumps far (an ease that moves a share of the distance each frame starts with its biggest step)
+    const W0 = 16, still = reduceMotion.matches;
+    const was = tour.drawn || [];
+    tour.drawn = real.map((r, i) => {
+      // a new cut-out grows out of the one before it, or the middle of where it goes
+      const from = was[i] || (was[0] && { ...was[0], v: {} }) ||
+        { left: (r.left + r.right) / 2, right: (r.left + r.right) / 2, top: (r.top + r.bottom) / 2, bottom: (r.top + r.bottom) / 2, k: r.k, v: {} };
+      const d = { v: {} };
+      for (const e of ['left', 'top', 'right', 'bottom', 'k']) {
+        let x = from[e], v = (from.v && from.v[e]) || 0;
+        if (still) { x = r[e]; v = 0; } else {
+          for (let t = dt; t > 0; t -= 1 / 120) {           // small steps: steady at any frame rate
+            const h = Math.min(t, 1 / 120);
+            v += (W0 * W0 * (r[e] - x) - 2 * W0 * v) * h;
+            x += v * h;
+          }
+          if (Math.abs(x - r[e]) < 0.25 && Math.abs(v) < 4) { x = r[e]; v = 0; }
+        }
+        d[e] = x; d.v[e] = v;
+      }
+      return d;
+    });
+    const shown = tour.drawn;
+    const path = `path(evenodd, "M0 0H${W}V${H}H0Z${shown.map(r => tourRound(r, r.k)).join('')}")`;
+    if (dim.amKey !== path) { dim.amKey = path; dim.style.clipPath = path; }
+    while (rings.children.length < shown.length) el('div', 'am-tour-ring', rings);
+    [...rings.children].forEach((g, i) => {
+      const r = shown[i];
+      g.hidden = !r || (r.right - r.left) * (r.bottom - r.top) > W * H * .5;      // no ring around the whole window
+      if (!r) return;
+      const key = [r.left, r.top, r.right, r.bottom, r.k].map(v => v.toFixed(1)).join();
+      if (g.amKey === key) return;
+      g.amKey = key;
+      Object.assign(g.style, { transform: `translate(${r.left}px, ${r.top}px)`, width: r.right - r.left + 'px', height: r.bottom - r.top + 'px', borderRadius: r.k + 'px' });
+    });
+
+    // the card: on the page side of a bar target, left of the settings. It moves only once the target has stopped
+    // moving (a settings page gliding, a menu opening), then glides there once, and keeps to the side it took first:
+    // following every frame of a scroll made it jump and flip sides
+    const t = holes[0];
+    const now = performance.now();
+    const tk = t ? [t.left, t.top, t.right, t.bottom].map(Math.round).join() : '';
+    if (tk !== tour.tKey) { tour.tKey = tk; tour.tAt = now; }
+    if (now - tour.tAt < 180) return;
+    const onBar = t && s && s.target && !s.whole && !s.set && (s.target()[0] === bar || bar.contains(s.target()[0] || null));
+    const prefer = tour.side || (onBar ? { bottom: 'top', top: 'bottom', left: 'right', right: 'left' }[posNow] : s && s.side ? s.side : s && s.set ? 'left' : null);
+    // a hole as big as the page ("play"): the card sits in a bottom corner instead of in the middle of it
+    const big = t && (t.right - t.left) * (t.bottom - t.top) > W * H * .5;
+    let x, y;
+    if (big) {                                             // bottom right, above a bar at the bottom
+      const br = bar.getBoundingClientRect();
+      x = s && s.corner === 'left' ? 24 : W - card.offsetWidth - 24;
+      y = H - card.offsetHeight - 24;
+      if (br.height && br.top > H / 2 && br.right > x) y = Math.min(y, br.top - card.offsetHeight - 16);
+    } else {
+      let side;
+      [x, y, side] = tourSpot(t, card.offsetWidth, card.offsetHeight, prefer);
+      if (side) tour.side = side;
+    }
+    const ck = Math.round(x) + ',' + Math.round(y);
+    if (card.amKey === ck) return;
+    // a few pixels: not worth a move
+    if (card.amKey && Math.abs(parseFloat(card.style.left) - x) < 4 && Math.abs(parseFloat(card.style.top) - y) < 4) return;
+    const first = !card.amKey;
+    if (first) card.style.transition = 'none';
+    card.amKey = ck;
+    card.style.left = Math.round(x) + 'px';
+    card.style.top = Math.round(y) + 'px';
+    card.style.visibility = '';
+    if (first) { void card.offsetWidth; card.style.transition = ''; }
+  };
+
+  const tourUndo = () => {
+    const u = tour.undo;
+    tour.undo = null;
+    clearTimeout(tour.doneAt);
+    tour.doneAt = 0;
+    if (u) u();
+  };
+  // end it. how: 'done' / 'skip' (marked as seen), 'later' (shown again on the next page load), 'off' (amOff)
+  const endTour = how => {
+    if (!tourEl) return;
+    cancelAnimationFrame(tourTimer);
+    cancelAnimationFrame(tourRaf);
+    tourUndo();
+    tourSheetClose();
+    if (zenPreview) closeZen();
+    if (tour.gm) gmShut();                   // opened by the tour: closed unsaved
+    if (how === 'done' || how === 'skip') tourMark();
+    const root = tourEl, back = tour.back;
+    tourEl = null;
+    tour = null;
+    document.documentElement.classList.remove('am-tour-on');
+    if (root.contains(document.activeElement)) document.activeElement.blur();
+    // not back into the bar: focus there keeps an auto-hiding bar awake (autohide.js)
+    if (back && back.isConnected && !bar.contains(back)) back.focus({ preventScroll: true });
+    root.inert = true;
+    root.classList.add('am-tour-out');
+    if (how === 'off') root.remove(); else setTimeout(() => root.remove(), dur(180));
+  };
+
+  // the next page in direction d whose step is offered now
+  const tourNext = d => {
+    for (let i = tour.i + d; i >= 0 && i < tour.pages.length; i += d) {
+      const s = tour.pages[i].step;
+      if (!s || !s.when || s.when()) { tourShow(i); return; }
+    }
+    if (d > 0) endTour('done');
+  };
+
+  const tourButton = (parent, text, cls, fn) => {
+    const b = el('button', 'am-set-btn ' + cls, parent);
+    b.type = 'button';
+    b.textContent = text;
+    b.addEventListener('click', fn);
+    return b;
+  };
+  // a line of key hints: [[keys, what they do], ...]
+  const tourKeyHint = (parent, list) => {
+    const box = el('div', 'am-tour-hint', parent);
+    for (const [k, what] of list) {
+      const item = el('span', 'am-tour-hintitem', box);
+      for (const part of k.split(' ')) el('kbd', null, item).textContent = part;
+      el('span', null, item).textContent = what;
+    }
+    return box;
+  };
+  const tourIcon = (parent, d, cls) => { const s = svg(d); s.setAttribute('class', cls); s.setAttribute('aria-hidden', 'true'); parent.append(s); return s; };
+
+  // the first page: a wall of tiles, one per chapter, and a big one to start
+  const tourHome = () => {
+    const { home } = tourUi;
+    home.replaceChildren();
+    const partial = tour.partial;
+    const head = el('div', 'am-tour-hhead', home);
+    el('div', 'am-tour-hkick', head).textContent = 'r1ytm ' + VERSION_NAME;
+    el('div', 'am-tour-htitle', head).textContent = partial ? "What's new" : tourFresh ? 'Welcome' : 'Take a tour';
+    el('div', 'am-tour-hsub', head).textContent = partial ? 'A quick look at what was added.' : 'Pick a tile, or start from the top.';
+    // a pre-release (version_name like 2.0-pre): said so, under the title
+    if (/pre|beta|rc/i.test(VERSION_NAME)) el('div', 'am-tour-hpre', head).textContent = 'Pre-release: things may still change before the full release.';
+    const grid = el('div', 'am-tour-grid', home);
+    let n = 0;
+    const tile = (label, sub, cls, color, w, h, icon, go) => {
+      const b = el('button', 'am-tour-tile ' + cls, grid);
+      b.type = 'button';
+      b.style.setProperty('--c', color);
+      b.style.gridColumn = 'span ' + w;
+      b.style.gridRow = 'span ' + h;
+      b.style.animationDelay = n++ * 45 + 'ms';
+      if (icon) tourIcon(b, icon, 'am-tour-ticon');
+      const t = el('span', 'am-tour-tlabel', b);
+      t.textContent = label;
+      if (sub) el('span', 'am-tour-tsub', b).textContent = sub;
+      b.addEventListener('click', go);
+      return b;
+    };
+    const steps = tour.pages.filter(p => p.step);
+    const start = tile(partial ? 'See it' : 'Start', steps.length + (steps.length === 1 ? ' step' : ' steps'), 'am-tour-start',
+      '#fa586a', 2, 2, P.play, () => tourNext(1));
+    if (!tourIdle() && art.src) {
+      const img = el('img', 'am-tour-tart', start);
+      img.alt = '';
+      img.src = art.src;
+      start.prepend(img);
+    }
+    const chapters = [...new Set(steps.map(p => p.ch))];
+    for (const ch of chapters) {
+      const c = TOUR_CHAPTERS[ch] || { color: '#555', w: 1, h: 1 };
+      const k = steps.filter(p => p.ch === ch).length;
+      const t = tile(ch, k + (k === 1 ? ' step' : ' steps'), '', c.color, partial ? 1 : c.w, c.h, c.icon, () => {
+        const i = tour.pages.findIndex(p => p.ch === ch);
+        tour.i = i - 1;
+        tourNext(1);
+      });
+      if (steps.some(p => p.ch === ch && p.isNew)) el('span', 'am-tour-tnew', t).textContent = 'New';
+    }
+    const foot = el('div', 'am-tour-hfoot', home);
+    tourButton(foot, 'Later', 'am-tour-link', () => endTour('later')).title = 'Remind me on the next page load';
+    tourButton(foot, 'Skip tour', 'am-tour-link', () => endTour('skip'));
+    if (!isMobile()) tourKeyHint(foot, [['← ↑ ↓ →', 'pick a tile'], ['Enter', 'open it']]);
+    start.focus({ preventScroll: true });
+  };
+
+  const tourShow = i => {
+    tourUndo();
+    tour.i = i;
+    tour.tried = false;
+    const page = tour.pages[i], s = page.step;
+    tour.side = null;
+    tour.scrollGoal = null;
+    tour.userScrolled = false;
+    const { root, home, card, tag, neu, count, title: head, body, ctl, tryRow, tryText, foot, main } = tourUi;
+    root.classList.toggle('am-tour-athome', page.kind === 'home');
+    if (page.kind === 'home') {
+      tourSheetClose();
+      if (zenPreview) closeZen();
+      if (tour.gm) { tour.gm = false; gmShut(); }
+      closeMenu();
+      tourHome();
+      return;
+    }
+    tour.found = false;
+    if (s && s.zen) openZenPreview();
+    else if (zenPreview) closeZen();
+    if (s && s.gm) { tour.gm = true; tourGmOpen(typeof s.gm === 'string' ? s.gm : ''); }
+    else if (tour.gm) { tour.gm = false; gmShut(); }
+    if (s && s.set && !isMobile()) {
+      tour.found = tourSheetOpen(s.set);
+      if (!tour.found) tourSheetClose();                   // no such category: a card in the middle, over the page
+    } else tourSheetClose();
+    if (s && s.before) tour.undo = s.before();
+
+    const steps = tour.pages.filter(p => p.step);
+    tag.replaceChildren();
+    const c = s && TOUR_CHAPTERS[page.ch];
+    if (c && c.icon) tourIcon(tag, c.icon, 'am-tour-tagicon');
+    el('span', null, tag).textContent = page.ch || 'r1ytm';
+    tag.style.setProperty('--c', c ? c.color : '#fa586a');
+    neu.hidden = !page.isNew;
+    neu.textContent = page.isNew ? 'New' : '';
+    count.textContent = s ? (steps.indexOf(page) + 1) + ' / ' + steps.length : '';
+    head.textContent = s ? s.title : page.title;
+    body.textContent = s ? (typeof s.text === 'function' ? s.text() : s.text) : page.text;
+    ctl.replaceChildren();
+    if (s && s.controls) s.controls(ctl);
+    if (page.kind === 'end') {
+      tourButton(ctl, 'All tiles', 'am-set-soft', () => tourShow(0));
+      tourButton(ctl, "What's new", 'am-set-soft', () => { endTour('done'); openChangelog('all'); });
+    }
+    tryRow.hidden = !(s && s.try);
+    tryRow.classList.remove('am-done');
+    main.classList.remove('am-tour-pulse');
+    if (s && s.try) tryText.textContent = s.try.text;
+
+    foot.replaceChildren();
+    let next;
+    if (page.kind === 'end') {
+      tourButton(foot, 'Back', 'am-tour-push', () => tourNext(-1));
+      next = tourButton(foot, 'Done', 'am-set-primary', () => endTour('done'));
+    } else {
+      tourButton(foot, 'Back', 'am-tour-push am-set-soft', () => tourNext(-1));
+      next = tourButton(foot, s && s.id === 'play' ? 'Skip' : 'Next', 'am-set-primary', () => tourNext(1));
+    }
+    next.focus({ preventScroll: true });
+    // the keys, until they have been used once (then never again)
+    tourUi.keys.replaceChildren();
+    if (!isMobile() && store.get(TOUR_KEYS_KEY, '') !== '1') tourKeyHint(tourUi.keys, [['← →', 'back and next'], ['Esc', 'close']]);
+    card.classList.remove('am-tour-swap');
+    void card.offsetWidth;
+    card.classList.add('am-tour-swap');
+    tourPlace();
+    cancelAnimationFrame(tourRaf);
+    tourRaf = requestAnimationFrame(() => { tourPlace(); root.classList.remove('am-tour-first'); });
+  };
+
+  // from: undefined = every step; a version = as an update from it would show; list = just these steps
+  const startTour = (from, list) => {
+    if (zenEl || isFullscreen()) return;
+    endTour('later');
+    closeMenu();
+    closeSettings();
+    closePalette();
+    closeChangelog();
+    const valid = tourValid();
+    let steps = list || valid;
+    if (!list && from !== undefined && cmpV(from, TOUR_FIRST) >= 0) steps = valid.filter(s => cmpV(s.since, from) > 0);
+    // what isn't offered here at all (a phone, the peek off) is left out; "play", the tape and the rest are asked again
+    // when they come up
+    const here = s => !s.when || s.id === 'tape' || s.when();
+    const play = valid.find(s => s.id === 'play');
+    steps = steps.filter(s => s.id !== 'play' && here(s));
+    if (!steps.length) return;
+    const partial = steps.length < valid.filter(s => s.id !== 'play' && here(s)).length;
+    // a song first, when the bar is in it (the step skips itself if one is loaded)
+    const firstBar = steps.findIndex(s => s.ch === 'The bar');
+    if (play && firstBar >= 0) steps.splice(firstBar, 0, play);
+    const pages = [{ kind: 'home' }];
+    for (const s of steps) pages.push({ step: s, ch: s.ch, isNew: !tourFresh && cmpV(s.since, TOUR_FIRST) >= 0 });
+    pages.push({ kind: 'end', title: "You're all set", text: 'Run it again from Settings › Misc › Updates.' });
+
+    const root = tourEl = el('div', 'am-tour am-tour-first', document.body);
+    document.documentElement.classList.add('am-tour-on');
+    tour = { pages, i: 0, undo: null, sheet: null, found: false, back: document.activeElement, partial, tried: false, doneAt: 0 };
+    const dim = el('div', 'am-tour-dim', root);
+    const rings = el('div', 'am-tour-rings', root);
+    const card = el('div', 'am-tour-card', root);
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-labelledby', 'am-tour-title');
+    const top = el('div', 'am-tour-top', card);
+    const tag = tourButton(top, '', 'am-tour-tag', () => tourShow(0));
+    tag.title = 'All tiles';
+    const neu = el('span', 'am-tour-new', top);
+    const count = el('span', 'am-tour-count', top);
+    const x = tourButton(top, '', 'am-tour-x', () => endTour('skip'));
+    x.title = 'Close the tour';
+    x.setAttribute('aria-label', 'Close the tour');
+    x.append(svg(P_CLOSE));
+    const main = el('div', 'am-tour-main', card);
+    main.setAttribute('aria-live', 'polite');
+    const title = el('div', 'am-tour-title', main);
+    title.id = 'am-tour-title';
+    const body = el('div', 'am-tour-body', main);
+    const ctl = el('div', 'am-tour-ctls', main);
+    const tryRow = el('div', 'am-tour-try', main);
+    const tryText = el('span', null, tryRow);
+    const foot = el('div', 'am-tour-foot', card);
+    tourUi.keys = el('div', 'am-tour-keys', card);
+    const home = el('div', 'am-tour-home', root);
+    home.setAttribute('role', 'dialog');
+    home.setAttribute('aria-modal', 'true');
+    home.setAttribute('aria-label', 'r1ytm tour');
+    Object.assign(tourUi, { root, dim, rings, card, tag, neu, count, title, body, ctl, tryRow, tryText, foot, main, home });
+    root.classList.toggle('am-tour-still', reduceMotion.matches);
+    // clicks on the cover and the card stay here; the holes are not ours, so the page gets those. A click on the
+    // cover does nothing but nudge the card (only ×, Esc, Later or Skip end the tour): trying things, a click lands
+    // beside the hole easily
+    for (const t of ['click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']) {
+      root.addEventListener(t, e => {
+        e.stopPropagation();
+        if (t === 'contextmenu') e.preventDefault();
+        if (t === 'click' && e.target === dim && !reduceMotion.matches) {
+          card.classList.remove('am-tour-nudge');
+          void card.offsetWidth;
+          card.classList.add('am-tour-nudge');
+        }
+      });
+    }
+    root.addEventListener('wheel', e => { e.stopPropagation(); if (!card.contains(e.target) && !home.contains(e.target)) e.preventDefault(); }, { passive: false });
+    // every frame: the cut-out follows a scroll exactly (rings and cover); the card waits for it to settle
+    const loop = () => { if (!tourEl || tourEl !== root) return; tourPlace(); tourTimer = requestAnimationFrame(loop); };
+    tourTimer = requestAnimationFrame(loop);
+    card.style.visibility = 'hidden';                     // until it has a place
+    tourShow(0);
+  };
+  window.amTour = from => startTour(from);
+
+  // While the tour runs, keys on the card or on nothing in particular are ours: no r1ytm shortcut and no YouTube Music
+  // hotkey fires (Space would pause). Keys in something the user clicked in a hole (a slider, the pad) go there.
+  const tourKeys = e => {
+    if (!tourEl) return;
+    const a = document.activeElement;
+    const atHome = tour.pages[tour.i].kind === 'home';
+    const box = atHome ? tourUi.home : tourUi.card;
+    const inBox = box.contains(e.target);
+    const live = !inBox && !atHome && a && a !== document.body && !tourEl.contains(a) && !(zenEl && zenEl.contains(a)) && a !== gmEl;
+    if (e.key === 'Escape') {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (e.type !== 'keydown' || e.repeat) return;
+      if (menuEl) closeMenu(); else endTour('skip');
+      return;
+    }
+    // ← → move the tour anywhere but where they mean something: a slider, a text box, the equalizer pad
+    const arrowsTaken = a && a.matches && a.matches('input:not([type=button], [type=checkbox], [type=color]), textarea, select, [role=slider], [contenteditable=""], [contenteditable=true]');
+    if (live && !((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !arrowsTaken)) return;
+    e.stopImmediatePropagation();
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      if (e.type !== 'keydown') return;
+      const all = [...box.querySelectorAll('button')].filter(b => !b.hidden && b.getClientRects().length);
+      const i = all.indexOf(a);
+      const n = all[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + all.length) % all.length];
+      if (n) n.focus({ preventScroll: true });
+      return;
+    }
+    if (!atHome && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !(inBox && a.closest('.am-tour-seg'))) {
+      e.preventDefault();
+      if (e.type !== 'keydown' || e.repeat) return;
+      if (store.get(TOUR_KEYS_KEY, '') !== '1') store.set(TOUR_KEYS_KEY, '1');      // learnt: no more hint
+      tourNext(e.key === 'ArrowRight' ? 1 : -1);
+      return;
+    }
+    if (atHome && /^Arrow/.test(e.key)) {
+      e.preventDefault();
+      if (e.type !== 'keydown') return;
+      // move to the nearest tile that way
+      const tiles = [...tourUi.home.querySelectorAll('.am-tour-tile')];
+      const cur = tiles.includes(a) ? a.getBoundingClientRect() : null;
+      if (!cur) { if (tiles[0]) tiles[0].focus(); return; }
+      const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      const cx = (cur.left + cur.right) / 2, cy = (cur.top + cur.bottom) / 2;
+      let best = null, bd = Infinity;
+      for (const t of tiles) {
+        if (t === a) continue;
+        const r = t.getBoundingClientRect(), x = (r.left + r.right) / 2 - cx, y = (r.top + r.bottom) / 2 - cy;
+        const along = x * dx + y * dy;
+        if (along <= 4) continue;
+        const d = along + Math.abs(x * dy + y * dx) * 2;
+        if (d < bd) { bd = d; best = t; }
+      }
+      if (best) best.focus();
+      return;
+    }
+    if (/^(Arrow|Page|Home|End)/.test(e.key) || (e.key === ' ' || e.key === 'Enter') && !inBox) e.preventDefault();
+  };
+  for (const type of ['keydown', 'keyup', 'keypress']) addEventListener(type, tourKeys, true);
+  // the tiles are a modal page: focus stays on them
+  addEventListener('focusin', e => {
+    if (!tourEl || tour.pages[tour.i].kind !== 'home' || tourUi.home.contains(e.target)) return;
+    const b = tourUi.home.querySelector('.am-tour-tile');
+    if (b) b.focus({ preventScroll: true });
+  }, true);
+  addEventListener('resize', () => { if (tourEl) tourPlace(); });
+  // the user scrolls the settings: the highlight follows the rows again, not where the tour's glide was going
+  for (const t of ['wheel', 'touchmove']) addEventListener(t, e => { if (tourEl && setEl && setEl.contains(e.target)) tour.userScrolled = true; }, { capture: true, passive: true });
+
+  const tourStyle = el('style', null, document.head);
+  tourStyle.textContent = `
+    .am-tour { position: fixed; inset: 0; z-index: 100006; overflow: hidden; pointer-events: none;
+      font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif); color: #fff; }
+    .am-tour.am-tour-out { opacity: 0; transition: opacity .16s ease; }
+    .am-tour-dim { position: absolute; inset: 0; background: rgb(0 0 0 / .6); pointer-events: auto; }
+    .am-tour-ring { position: absolute; left: 0; top: 0; box-sizing: border-box; pointer-events: none; border: 2px solid rgb(255 255 255 / .55);
+      box-shadow: 0 0 0 4px rgb(250 88 106 / .25); will-change: transform; }
+    .am-tour-ring[hidden] { display: none; }
+    html.am-tour-on .am-set-back { background: none; }
+    html.am-zen-on .am-tour { z-index: 2147483001; }
+    .am-tour-nudge { animation: am-tour-shake .3s ease; }
+    @keyframes am-tour-shake { 25% { translate: -5px 0; } 75% { translate: 5px 0; } }
+
+    .am-tour-card { position: absolute; box-sizing: border-box; width: min(380px, calc(100% - 28px)); max-height: calc(100% - 28px);
+      overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 18px 20px 16px; border-radius: 22px;
+      pointer-events: auto; text-align: left;
+      background: rgb(30 30 33 / .9); backdrop-filter: blur(40px) saturate(190%); -webkit-backdrop-filter: blur(40px) saturate(190%);
+      border: 1px solid rgb(255 255 255 / .14); box-shadow: 0 20px 60px rgb(0 0 0 / .55), inset 0 1px 0 rgb(255 255 255 / .07);
+      transition: left .35s cubic-bezier(.2, .8, .2, 1), top .35s cubic-bezier(.2, .8, .2, 1); }
+    .am-tour-swap .am-tour-main { animation: am-tour-in .26s cubic-bezier(.2, .8, .2, 1); }
+    @keyframes am-tour-in { from { opacity: 0; translate: 10px 0; } }
+    .am-tour-athome .am-tour-card, .am-tour-athome .am-tour-rings { display: none; }
+    .am-tour-athome .am-tour-dim { clip-path: none !important; }
+    .am-tour-first .am-tour-ring, .am-tour-first .am-tour-card { transition: none; }
+    .am-tour-still .am-tour-ring, .am-tour-still .am-tour-card, .am-tour-still .am-tour-tile { transition: none; animation: none; }
+    .am-tour-still .am-tour-main { animation: none; }
+    .am-tour-top { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+    .am-tour-card .am-tour-tag { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 7px;
+      border-radius: 8px; background: var(--c); font-size: 12.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+    .am-tour-card .am-tour-tag:hover { filter: brightness(1.12); }
+    .am-tour-card .am-tour-tag:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .am-tour-tagicon { width: 15px; height: 15px; fill: currentColor; }
+    .am-tour-new { padding: 3px 8px; border-radius: 7px; background: #fff; color: #111; font-size: 12px; font-weight: 800;
+      letter-spacing: .04em; text-transform: uppercase; }
+    .am-tour-new[hidden] { display: none; }
+    .am-tour-count { margin-left: auto; font-size: 13px; color: rgb(255 255 255 / .45); font-variant-numeric: tabular-nums; }
+    .am-tour-card .am-tour-x { all: unset; cursor: pointer; display: grid; place-items: center; width: 28px; height: 28px; margin-right: -6px;
+      border-radius: 50%; color: rgb(255 255 255 / .6); }
+    .am-tour-card .am-tour-x:hover { background: rgb(255 255 255 / .1); color: #fff; }
+    .am-tour-card .am-tour-x:focus-visible { outline: 2px solid #fff; }
+    .am-tour-x svg { width: 18px; height: 18px; fill: currentColor; }
+    .am-tour-title { font-size: 26px; font-weight: 800; margin: 12px 0 0; line-height: 1.15; letter-spacing: -.01em; }
+    .am-tour-body { font-size: 16.5px; line-height: 1.45; margin-top: 8px; color: rgb(255 255 255 / .78); }
+    .am-tour-body:empty { display: none; }
+    .am-tour-ctls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .am-tour-ctls:empty { display: none; }
+    .am-tour-ctl { flex: 1 1 100%; }
+    .am-tour-ctl-label { font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgb(255 255 255 / .5); margin-bottom: 6px; }
+    .am-tour-seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: rgb(255 255 255 / .08); }
+    .am-tour-segbtn { all: unset; flex: 1; cursor: pointer; text-align: center; padding: 9px 4px; border-radius: 10px; font-size: 15px; font-weight: 600;
+      color: rgb(255 255 255 / .75); transition: background .15s ease, color .15s ease; }
+    .am-tour-segbtn:hover { background: rgb(255 255 255 / .1); color: #fff; }
+    .am-tour-segbtn.am-on { background: #fff; color: #111; }
+    .am-tour-segbtn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+    .am-tour-card .am-tour-big { width: 100%; padding: 12px; font-size: 16px; font-weight: 700; background: #fa586a; color: #fff; }
+    .am-tour-card .am-tour-big:hover { filter: brightness(1.1); }
+    .am-tour-try { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 11px 14px; border-radius: 14px;
+      background: rgb(255 255 255 / .07); font-size: 16px; font-weight: 600; transition: background .25s ease; }
+    .am-tour-try[hidden] { display: none; }
+    .am-tour-try.am-done { background: rgb(48 209 88 / .22); }
+    .am-tour-foot { display: flex; align-items: center; gap: 6px; margin-top: 18px; }
+    .am-tour-foot .am-set-btn { padding: 10px 16px; font-size: 15px; white-space: nowrap; }
+    .am-tour-foot .am-set-primary { padding: 10px 26px; margin-left: auto; }
+    .am-tour-pulse ~ .am-tour-foot .am-set-primary { animation: am-tour-nudge 1.2s ease-in-out infinite; }
+    @keyframes am-tour-nudge { 50% { box-shadow: 0 0 0 6px rgb(255 255 255 / .18); } }
+    .am-tour-card .am-set-btn:focus-visible { outline: 2px solid rgb(255 255 255 / .7); outline-offset: 1px; }
+    .am-tour-card .am-set-primary:focus:not(:focus-visible) { background: #fff; }
+
+    /* the tiles */
+    .am-tour-home { display: none; position: absolute; inset: 0; box-sizing: border-box; pointer-events: auto; overflow: auto;
+      flex-direction: column; justify-content: center; gap: 4vh; padding: 6vh 7vw;
+      background: radial-gradient(120% 90% at 0% 0%, rgb(250 88 106 / .22), transparent 60%), rgb(10 10 12 / .78);
+      backdrop-filter: blur(28px) saturate(160%); -webkit-backdrop-filter: blur(28px) saturate(160%); }
+    .am-tour-athome .am-tour-home { display: flex; }
+    .am-tour-hkick { font-size: 14px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: rgb(255 255 255 / .55); }
+    .am-tour-htitle { font-size: clamp(44px, 7vw, 92px); font-weight: 300; line-height: 1; letter-spacing: -.02em; margin-top: 6px; }
+    .am-tour-hsub { font-size: 19px; color: rgb(255 255 255 / .7); margin-top: 12px; }
+    .am-tour-hpre { display: inline-block; margin-top: 12px; padding: 5px 12px; border-radius: 999px; font-size: 14px;
+      color: #ffd88a; background: rgb(255 190 60 / .14); border: 1px solid rgb(255 190 60 / .35); }
+    .am-tour-grid { --t: clamp(104px, 11.5vw, 168px); display: grid; grid-auto-flow: column dense; grid-template-rows: repeat(2, var(--t));
+      grid-auto-columns: var(--t); gap: 10px; perspective: 1200px; padding: 6px; margin: -6px; overflow-x: auto; scrollbar-width: none; }
+    .am-tour-tile { all: unset; position: relative; overflow: hidden; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column;
+      justify-content: flex-end; padding: 14px 16px; background: var(--c); color: #fff; outline: 3px solid transparent; outline-offset: -3px;
+      transform-origin: 0 50%; animation: am-tour-tile .5s cubic-bezier(.15, .85, .25, 1) backwards;
+      transition: transform .18s ease, outline-color .15s ease, filter .15s ease; }
+    @keyframes am-tour-tile { from { opacity: 0; transform: translateX(80px) rotateY(-50deg); } }
+    .am-tour-tile:hover, .am-tour-tile:focus-visible { outline-color: #fff; transform: scale(1.035); z-index: 1; filter: brightness(1.08); }
+    .am-tour-tile:active { transform: scale(.97); }
+    .am-tour-ticon { position: absolute; left: 16px; top: 14px; width: 34%; max-width: 46px; aspect-ratio: 1; fill: currentColor; }
+    .am-tour-tlabel { position: relative; font-size: 19px; font-weight: 700; line-height: 1.1; }
+    .am-tour-tsub { position: relative; font-size: 13.5px; font-weight: 500; opacity: .75; margin-top: 3px; }
+    .am-tour-tnew { position: absolute; right: 10px; top: 10px; padding: 3px 7px; background: #fff; color: #111; font-size: 11px;
+      font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+    .am-tour-start { background: linear-gradient(135deg, #fa586a, #b5179e 70%, #7209b7); }
+    .am-tour-start .am-tour-ticon { width: 64px; max-width: none; height: 64px; }
+    .am-tour-start .am-tour-tlabel { font-size: clamp(28px, 3vw, 40px); font-weight: 800; }
+    .am-tour-start .am-tour-tsub { font-size: 15px; }
+    .am-tour-tart { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .am-tour-start:has(.am-tour-tart)::before { content: ""; position: absolute; inset: 0; z-index: 0;
+      background: linear-gradient(to top, rgb(0 0 0 / .75), rgb(0 0 0 / .1) 60%, rgb(250 88 106 / .25)); }
+    .am-tour-start:has(.am-tour-tart) > :not(.am-tour-tart) { z-index: 1; }
+    .am-tour-hfoot { display: flex; align-items: center; gap: 8px; }
+    .am-tour-hfoot .am-tour-hint { margin-left: auto; }
+    .am-tour-hint { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: rgb(255 255 255 / .5); }
+    .am-tour-hintitem { display: inline-flex; align-items: center; gap: 4px; }
+    .am-tour-hintitem span { margin-left: 3px; }
+    .am-tour-hint kbd { min-width: 20px; padding: 2px 6px; box-sizing: border-box; border-radius: 6px; text-align: center;
+      font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; color: rgb(255 255 255 / .8); background: rgb(255 255 255 / .1);
+      box-shadow: inset 0 -1px 0 rgb(255 255 255 / .12); }
+    .am-tour-home .am-tour-hint { font-size: 15px; }
+    .am-tour-home .am-tour-hint kbd { font-size: 14px; padding: 3px 8px; }
+    .am-tour-keys:empty { display: none; }
+    .am-tour-keys { margin-top: 12px; display: flex; justify-content: center; }
+    .am-tour-home .am-tour-link { all: unset; cursor: pointer; padding: 8px 4px; margin-right: 18px; font-size: 16px; font-weight: 600;
+      color: rgb(255 255 255 / .6); }
+    .am-tour-home .am-tour-link:hover, .am-tour-home .am-tour-link:focus-visible { color: #fff; text-decoration: underline; }
+    @media (max-width: 700px) {
+      .am-tour-home { justify-content: flex-start; }
+      .am-tour-grid { grid-template-rows: repeat(3, var(--t)); --t: 30vw; }
+    }
+    @media (prefers-reduced-motion: reduce) { .am-tour-ring, .am-tour-card, .am-tour-tile, .am-tour-main { transition: none; animation: none; } }
+  `;
+
+  // after the page has loaded: the steps not seen yet. Not over zen, fullscreen, the settings or anything else of
+  // ours, not while typing, not in a background tab; it waits for those (up to about 10 minutes)
+  let tourWait = 0;
+  const tourOffer = () => {
+    let tries = 0;
+    const go = () => {
+      if (!tourDue() || tourEl) return;
+      const a = document.activeElement;
+      if (zenEl || setEl || clEl || gmEl || palEl || menuEl || document.hidden || isFullscreen() ||
+          a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) {
+        if (++tries < 300) tourWait = setTimeout(go, 2000);
+        return;
+      }
+      startTour(undefined, tourUnseen());
+    };
+    tourWait = setTimeout(go, TOUR_WAIT_MS);
+  };
+  tourOffer();
+
+  const tourOff = () => {
+    clearTimeout(tourWait);
+    endTour('off');
+    tourStyle.remove();
+  };
   /* ---------- "What's new": a popup with the changes, after an update ---------- */
   // The version last seen is kept in localStorage ("am-seen-version"). When the script's VERSION (put in by build.mjs
   // from the manifest) is newer, the popup lists every version since then, once, a moment after the page has loaded.
   // Setting "Show what's new after an update" (Misc) turns it off; Misc > What's new opens the whole list any time.
-  // CHANGELOG: newest first. An entry newer than VERSION is the next update, still being made: it shows only in the
+  // CHANGELOG: newest first. v is the manifest version; name (optional) is shown instead, like the manifest's version_name.
+  // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '1.99.0', name: '2.0-pre', date: '2026-12-14', title: '2.0: sound, a visualiser, AI songs and a tour', items: [
+      'Sound (new settings page): an equalizer as one tone pad, warm to bright and mids forward or back, with Flat, Warm, Bright, Vocal and Scoop presets. Spatial sound makes the stereo wider and adds a small room. A limiter keeps it from clipping. Speed and the YouTube Music prompts moved here from Playback',
+      'Visualiser (Look > Visualiser, off by default): the music as bars growing out of the player bar, on any side. Bars, Line, Dots or Matrix; white, the album\'s color, rainbow, pink, glass (blurred like the bar) or your own color; count, width, height, smoothing, glow, from the middle, and only on the player page',
+      'AI songs: songs by known AI artists get a mark, or are skipped or hidden (Off / Mark / Skip / Hide). Mark an artist yourself from any 3-dot menu; "Not AI" always wins. The artist lists are downloaded and matched in your browser. A song you picked yourself is never skipped',
+      'A tour: start from a page of tiles, or run it again from Misc > Updates. Every step is on the real page, so you click and see the change. It shows the bar, layouts, settings, the gradient maker, sound, AI songs and zen (as a preview, nothing is locked)',
+      'Remove all r1ytm data (Misc > Your data): every setting, preset, font, background and mark is removed from this browser',
+      'Gradient maker: Cancel and Apply stay at the bottom of the panel, and Apply lights up once you paint something',
+      'New shortcuts, with no key until you set one: equalizer, spatial sound, visualiser, AI songs mode and the tour',
+      'Fixed: auto-hide kept the bar up while the settings were open, and after you clicked a bar button',
+      'Fixed: with the player page open, the wheel no longer scrolls the page behind it',
+    ] },
     { v: '1.9.10', date: '2026-11-20', title: 'A tidier sidebar for the bar on the left', items: [
       'Left + Compact, in the sidebar: your library list now ends above the bar and scrolls in that space, instead of running behind the bar and the entries under it. Setting: Bar & menus > Size & position > Sidebar list ends above the bar',
       'No more line down the sidebar\'s edge (it showed with a custom background once you scrolled or opened the player). Setting: Hide sidebar edge line',
@@ -6107,7 +8158,7 @@
     el('div', 'am-set-logo', head).append(ytLogo());
     const ht = el('div', 'am-set-htext', head);
     el('div', 'am-set-title', ht).textContent = "What's new";
-    el('div', 'am-set-sub', ht).textContent = 'r1ytm ' + VERSION;
+    el('div', 'am-set-sub', ht).textContent = 'r1ytm ' + VERSION_NAME;
     const x = el('button', 'am-set-x', head);
     x.title = 'Close';
     x.append(svg(P_CLOSE));
@@ -6119,7 +8170,7 @@
       for (const e of entries) {
         const box = el('div', 'am-cl-ver', list);
         const top = el('div', 'am-cl-top', box);
-        el('span', 'am-cl-v', top).textContent = e.v;
+        el('span', 'am-cl-v', top).textContent = e.name || e.v;    // name: what people see (1.99.0 is 2.0-pre)
         const next = cmpV(e.v, VERSION) > 0;
         if (next || e.date) el('span', 'am-cl-date', top).textContent = next ? 'Next update' : e.date;
         if (e.title) el('div', 'am-cl-title', box).textContent = e.title;
@@ -6183,7 +8234,8 @@
     let tries = 0;
     const show = () => {
       // wait while something else covers the page or the tab is in the background (up to about 10 minutes)
-      if (zenEl || setEl || clEl || gmEl || document.hidden) { if (++tries < 300) setTimeout(show, 2000); return; }
+      if (tourDue()) { store.set(SEEN_KEY, VERSION); return; }      // tour.js shows what is new instead
+      if (zenEl || setEl || clEl || gmEl || tourEl || document.hidden) { if (++tries < 300) setTimeout(show, 2000); return; }
       store.set(SEEN_KEY, VERSION);
       openChangelog(entries);
     };
@@ -6248,6 +8300,7 @@
         zenMinutes: zenMins(),
         keys: Object.assign({}, keys),
         presets: JSON.parse(JSON.stringify(userPresets)),
+        aiMarks: Object.assign({}, aiMarks),
         files,
       };
       const name = 'r1ytm-settings-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -6326,7 +8379,10 @@
         try { files[k] = unpackFile(d.files[k]); } catch (e) { throw new Error((e && e.message) || 'a file in it is damaged'); }
       }
     }
-    return { settings: s, layout, look: lk, zenMinutes: Number.isFinite(zm) ? zm : null, keys: ks, presets, files };
+    // your AI marks: channel id -> 1 (AI) or 0 (not AI)
+    const am = {};
+    if (d.aiMarks && typeof d.aiMarks === 'object') for (const [k, v] of Object.entries(d.aiMarks)) if (/^UC[\w-]{22}$/.test(k) && (v === 0 || v === 1)) am[k] = v;
+    return { settings: s, layout, look: lk, zenMinutes: Number.isFinite(zm) ? zm : null, keys: ks, presets, files, aiMarks: am };
   };
 
   const importSettings = note => ui.file('.json,application/json', async f => {
@@ -6357,6 +8413,7 @@
       Object.assign(keys, b.keys);
       saveKeys();
       userPresets.splice(0, userPresets.length, ...b.presets);
+      aiMarks = b.aiMarks; saveAiMarks(); aiNowKey = ''; aiScanAll();
       savePresets();
       // the panel built again with the new values; the note says it worked
       if (setEl) { backupMsg = 'Imported ' + f.name; rebuildSettings(); }
@@ -6366,6 +8423,28 @@
       say('Not imported: ' + ((e && e.message) || e) + '. Nothing was changed');
     }
   });
+
+  // Misc > Remove all r1ytm data: a second click within 5 s does it. Every "am-" key in localStorage and the r1ytm
+  // database (fonts, images, gradients, presets' files, the AI lists) go; nothing can be saved again before the reload
+  let wipeArmed = 0;
+  const wipeAll = async (b, note) => {
+    if (!wipeArmed) {
+      b.textContent = 'Sure? Click again';
+      b.classList.add('am-set-danger');
+      wipeArmed = setTimeout(() => { wipeArmed = 0; b.textContent = 'Remove'; b.classList.remove('am-set-danger'); }, 5000);
+      return;
+    }
+    clearTimeout(wipeArmed);
+    b.disabled = true;
+    b.textContent = 'Removing…';
+    store.set = () => {};                                // the sync loop must not write anything back
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('am-')) localStorage.removeItem(k);
+    } catch {}
+    try { await idb.wipe(); } catch {}
+    if (note) note.textContent = 'Removed. Reloading…';
+    setTimeout(() => location.reload(), 400);
+  };
   /* ---------- share: copy links that embed well (Discord and others), and a small note ("toast") at the bar ---------- */
   // A music.youtube.com link shows a poor preview in Discord. A www.youtube.com link plays inline there, and Koutube
   // (koutube.com, a third-party service) shows a richer preview: https://github.com/iGerman00/koutube
@@ -7025,8 +9104,15 @@
     return posNow === 'bottom' ? y >= innerHeight - AUTOHIDE_EDGE : posNow === 'top' ? y <= AUTOHIDE_EDGE
       : posNow === 'left' ? x <= AUTOHIDE_EDGE : x >= innerWidth - AUTOHIDE_EDGE;
   };
-  const ahBusy = () => !!menuEl || !!setEl || seeking !== null || flyOn || peekOn || peekT > 0 ||
-    volWrap.classList.contains('am-vol-on') || bar.contains(document.activeElement) || inHeader;
+  // focus counts only when Tab brought it into the bar: a clicked button keeps focus, and YouTube Music puts focus back
+  // on the last one clicked (after its sign-in popup, Esc), which must not keep the bar up for good
+  let ahTabAt = 0, ahTabbed = false;
+  addEventListener('keydown', e => { if (e.key === 'Tab') ahTabAt = performance.now(); }, true);
+  bar.addEventListener('focusin', () => { if (performance.now() - ahTabAt < 400) ahTabbed = true; });
+  bar.addEventListener('focusout', e => { if (!bar.contains(e.relatedTarget)) ahTabbed = false; });
+  // the settings don't keep it up (so auto-hide can be tried from there); a change in them shows it for a moment
+  const ahBusy = () => !!menuEl || seeking !== null || flyOn || peekOn || peekT > 0 ||
+    volWrap.classList.contains('am-vol-on') || ahTabbed && bar.contains(document.activeElement) || inHeader;
   const syncAutoHide = () => {
     const now = performance.now();
     const on = !!settings.autoHide && !isMobile() && !bar.classList.contains('am-idle');
@@ -7119,6 +9205,13 @@
     { id: 'autoHide', label: 'Auto-hide on / off', def: '', flip: 'autoHide', run: flipSetting('autoHide', 'Auto-hide') },
     { id: 'peek', label: 'Up-next peek on / off', def: '', flip: 'peek', run: flipSetting('peek', 'Up-next peek') },
     { id: 'refract', label: 'Refraction on / off', def: '', flip: 'refract', run: () => canRefract ? flipSetting('refract', 'Refraction')() : toast('Refraction needs Chrome, Edge or Brave') },
+    { id: 'aiMode', label: 'AI songs: next mode (off, mark, skip, hide)', def: '', run: () => {
+      settings.aiMode = (settings.aiMode + 1) % 4; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists();
+      toast('AI songs: ' + ['off', 'mark', 'skip', 'hide'][settings.aiMode]); } },
+    { id: 'tour', label: 'Take the tour', def: '', run: () => startTour() },
+    { id: 'eq', label: 'Equalizer on / off', def: '', flip: 'eqOn', run: flipSetting('eqOn', 'Equalizer', () => applySound()) },
+    { id: 'spatial', label: 'Spatial sound on / off', def: '', flip: 'spatialOn', run: flipSetting('spatialOn', 'Spatial sound', () => applySound()) },
+    { id: 'visualiser', label: 'Visualiser on / off', def: '', flip: 'visualiser', run: flipSetting('visualiser', 'Visualiser', () => { applySound(); syncVis(); }) },
     { id: 'anim', label: 'Animations on / off', def: '', flip: 'anim', run: flipSetting('anim', 'Animations') },
     { id: 'artCircle', label: 'Art circle on / off', def: 'Alt+Shift+KeyA', flip: 'artCircle', run: flipSetting('artCircle', 'Art circle') },
     { id: 'hqArt', label: 'High-quality art on / off', def: '', flip: 'hqArt', run: flipSetting('hqArt', 'High-quality art', () => syncHqArt()) },
@@ -7770,6 +9863,8 @@
 
   const loopTick = () => {
     perfPart('syncSpeed', syncSpeed);                                          // also in zen: the speed stays what it is set to
+    perfPart('syncSound', syncSound);                                        // equalizer / spatial (audio.js)
+    perfPart('syncAi', syncAi);                                              // AI songs (ai.js)
     perfPart('checkPrompts', checkPrompts);                                       // also in zen ("Listen on this device?")
     if (zenEl) return;                                    // zen covers everything: nothing here is visible, save the work
     if (document.hidden) return;                          // a background tab: nothing shows; a full tick on return (below)
@@ -7834,6 +9929,7 @@
 
   // amOff(): undo everything this script did to the page, so you can check whether a problem is ours or YTM's
   window.amOff = () => {
+    tourOff();
     clearInterval(timer);
     loopOff = true;
     cancelAnimationFrame(kickRaf);
@@ -7854,6 +9950,11 @@
     searchGlass.remove();
     glassObs.disconnect();
     hqReset();
+    soundOff();
+    soundStyle.remove();
+    visStop();
+    visStyle.remove();
+    aiOff();
     ['--am-hx', '--am-hw', '--am-hy', '--am-vx', '--am-vw', '--am-vy', '--am-vb', '--am-rpad'].forEach(v => bar.style.removeProperty(v));
     gFoot.remove();
     if (brandEl) brandEl.remove();

@@ -50,6 +50,7 @@
         zenMinutes: zenMins(),
         keys: Object.assign({}, keys),
         presets: JSON.parse(JSON.stringify(userPresets)),
+        aiMarks: Object.assign({}, aiMarks),
         files,
       };
       const name = 'r1ytm-settings-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -128,7 +129,10 @@
         try { files[k] = unpackFile(d.files[k]); } catch (e) { throw new Error((e && e.message) || 'a file in it is damaged'); }
       }
     }
-    return { settings: s, layout, look: lk, zenMinutes: Number.isFinite(zm) ? zm : null, keys: ks, presets, files };
+    // your AI marks: channel id -> 1 (AI) or 0 (not AI)
+    const am = {};
+    if (d.aiMarks && typeof d.aiMarks === 'object') for (const [k, v] of Object.entries(d.aiMarks)) if (/^UC[\w-]{22}$/.test(k) && (v === 0 || v === 1)) am[k] = v;
+    return { settings: s, layout, look: lk, zenMinutes: Number.isFinite(zm) ? zm : null, keys: ks, presets, files, aiMarks: am };
   };
 
   const importSettings = note => ui.file('.json,application/json', async f => {
@@ -159,6 +163,7 @@
       Object.assign(keys, b.keys);
       saveKeys();
       userPresets.splice(0, userPresets.length, ...b.presets);
+      aiMarks = b.aiMarks; saveAiMarks(); aiNowKey = ''; aiScanAll();
       savePresets();
       // the panel built again with the new values; the note says it worked
       if (setEl) { backupMsg = 'Imported ' + f.name; rebuildSettings(); }
@@ -168,3 +173,25 @@
       say('Not imported: ' + ((e && e.message) || e) + '. Nothing was changed');
     }
   });
+
+  // Misc > Remove all r1ytm data: a second click within 5 s does it. Every "am-" key in localStorage and the r1ytm
+  // database (fonts, images, gradients, presets' files, the AI lists) go; nothing can be saved again before the reload
+  let wipeArmed = 0;
+  const wipeAll = async (b, note) => {
+    if (!wipeArmed) {
+      b.textContent = 'Sure? Click again';
+      b.classList.add('am-set-danger');
+      wipeArmed = setTimeout(() => { wipeArmed = 0; b.textContent = 'Remove'; b.classList.remove('am-set-danger'); }, 5000);
+      return;
+    }
+    clearTimeout(wipeArmed);
+    b.disabled = true;
+    b.textContent = 'Removing…';
+    store.set = () => {};                                // the sync loop must not write anything back
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('am-')) localStorage.removeItem(k);
+    } catch {}
+    try { await idb.wipe(); } catch {}
+    if (note) note.textContent = 'Removed. Reloading…';
+    setTimeout(() => location.reload(), 400);
+  };

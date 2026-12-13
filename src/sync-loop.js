@@ -170,6 +170,8 @@
 
   const loopTick = () => {
     perfPart('syncSpeed', syncSpeed);                                          // also in zen: the speed stays what it is set to
+    perfPart('syncSound', syncSound);                                        // equalizer / spatial (audio.js)
+    perfPart('syncAi', syncAi);                                              // AI songs (ai.js)
     perfPart('checkPrompts', checkPrompts);                                       // also in zen ("Listen on this device?")
     if (zenEl) return;                                    // zen covers everything: nothing here is visible, save the work
     if (document.hidden) return;                          // a background tab: nothing shows; a full tick on return (below)
@@ -234,6 +236,7 @@
 
   // amOff(): undo everything this script did to the page, so you can check whether a problem is ours or YTM's
   window.amOff = () => {
+    tourOff();
     clearInterval(timer);
     loopOff = true;
     cancelAnimationFrame(kickRaf);
@@ -254,6 +257,11 @@
     searchGlass.remove();
     glassObs.disconnect();
     hqReset();
+    soundOff();
+    soundStyle.remove();
+    visStop();
+    visStyle.remove();
+    aiOff();
     ['--am-hx', '--am-hw', '--am-hy', '--am-vx', '--am-vw', '--am-vy', '--am-vb', '--am-rpad'].forEach(v => bar.style.removeProperty(v));
     gFoot.remove();
     if (brandEl) brandEl.remove();

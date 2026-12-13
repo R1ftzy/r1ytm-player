@@ -159,8 +159,17 @@
   };
 
   let gmEl = null;
+  let gmApi = null;              // while open: { surprise, close, painted() } (the tour shows the maker with it)
+  let gmOpening = false, gmAbort = false;   // reading the saved strokes; gmShut during that stops the open
+  // close the maker unsaved, also while it is still opening (the tour uses this)
+  const gmShut = () => {
+    if (gmApi) gmApi.close();
+    else if (gmOpening) gmAbort = true;
+  };
   const openGradientMaker = async onDone => {
+    if (gmOpening) { gmAbort = false; return; }   // asked again before it showed: keep that open going
     if (gmEl) return;
+    gmOpening = true; gmAbort = false;
     const g = Object.assign({}, GRAD_DEF, look.grad || {});
     const brush = { color: GM_COLORS[7], size: 220, soft: 70, flow: 35, mode: 'glow' };
     const PW = 1024, PH = Math.max(1, Math.round(PW * innerHeight / innerWidth));
@@ -168,6 +177,8 @@
     layer.width = PW; layer.height = PH;
     const pc = layer.getContext('2d', { willReadFrequently: true });
     let painted = false;
+    let changed = false;                     // painted in this visit: Apply lights up
+    const markChanged = () => { changed = true; root.classList.add('am-gm-changed'); };
     if (look.grad) {                           // editing: bring back the strokes
       try {
         const bm = await createImageBitmap(await idb.get('grad-paint'));
@@ -175,6 +186,8 @@
         painted = true;
       } catch {}
     }
+    gmOpening = false;
+    if (gmAbort) { gmAbort = false; return; }
 
     const root = el('div', 'am-gm', document.body);
     gmEl = root;
@@ -236,6 +249,7 @@
       brushDab(...last, pressure(e));
       root.classList.add('am-gm-drawing');
       painted = true;
+      markChanged();
       hint.style.opacity = '0';
       queue();
     });
@@ -265,6 +279,7 @@
         dab(Math.random() * PW, Math.random() * PH, PW * (0.35 + Math.random() * 0.5), cols[i % cols.length], 0.55, 0.2, 'glow');
       }
       painted = true;
+      markChanged();
       hint.style.opacity = '0';
       queue();
     };
@@ -335,9 +350,11 @@
       removeEventListener('resize', sizeView);
       root.remove();
       gmEl = null;
+      gmApi = null;
       for (const c of gmTmps) c.width = c.height = 0;      // free the work canvases
     };
     ui.button(foot, 'Cancel', close, 'am-set-plain');
+    gmApi = { surprise, close, painted: () => painted, changed: () => changed };
     const apply = el('button', 'am-set-btn am-set-primary', foot);
     apply.textContent = 'Apply';
     apply.addEventListener('click', async () => {
@@ -456,6 +473,12 @@
     .am-gm.am-gm-drawing .am-gm-panel { opacity: .15; pointer-events: none; }
     .am-gm-panel.am-gm-min .am-gm-body { display: none; }
     .am-gm-panel .am-set-head { margin-bottom: 0; }
+    /* Cancel and Apply stay in sight at the bottom of the panel; Apply lights up once something is painted */
+    .am-gm-panel .am-set-foot { position: sticky; bottom: -14px; z-index: 5; margin: 12px -14px -14px; padding: 10px 14px 14px;
+      background: rgb(28 28 30); border-radius: 0 0 22px 22px; }
+    .am-gm-panel .am-set-primary { transition: box-shadow .3s, background .3s; }
+    .am-gm-changed .am-gm-panel .am-set-primary { background: #22e06b; color: #04150a;
+      box-shadow: 0 0 0 3px rgb(34 224 107 / .25), 0 0 18px rgb(34 224 107 / .45); }
     .am-gm-sw { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
     .am-gm-dot { all: unset; aspect-ratio: 1; border-radius: 50%; cursor: pointer;
       box-shadow: inset 0 0 0 1px rgb(255 255 255 / .25); transition: scale .12s; }

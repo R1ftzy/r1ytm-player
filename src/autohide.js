@@ -26,8 +26,15 @@
     return posNow === 'bottom' ? y >= innerHeight - AUTOHIDE_EDGE : posNow === 'top' ? y <= AUTOHIDE_EDGE
       : posNow === 'left' ? x <= AUTOHIDE_EDGE : x >= innerWidth - AUTOHIDE_EDGE;
   };
-  const ahBusy = () => !!menuEl || !!setEl || seeking !== null || flyOn || peekOn || peekT > 0 ||
-    volWrap.classList.contains('am-vol-on') || bar.contains(document.activeElement) || inHeader;
+  // focus counts only when Tab brought it into the bar: a clicked button keeps focus, and YouTube Music puts focus back
+  // on the last one clicked (after its sign-in popup, Esc), which must not keep the bar up for good
+  let ahTabAt = 0, ahTabbed = false;
+  addEventListener('keydown', e => { if (e.key === 'Tab') ahTabAt = performance.now(); }, true);
+  bar.addEventListener('focusin', () => { if (performance.now() - ahTabAt < 400) ahTabbed = true; });
+  bar.addEventListener('focusout', e => { if (!bar.contains(e.relatedTarget)) ahTabbed = false; });
+  // the settings don't keep it up (so auto-hide can be tried from there); a change in them shows it for a moment
+  const ahBusy = () => !!menuEl || seeking !== null || flyOn || peekOn || peekT > 0 ||
+    volWrap.classList.contains('am-vol-on') || ahTabbed && bar.contains(document.activeElement) || inHeader;
   const syncAutoHide = () => {
     const now = performance.now();
     const on = !!settings.autoHide && !isMobile() && !bar.classList.contains('am-idle');
