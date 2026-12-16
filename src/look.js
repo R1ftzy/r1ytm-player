@@ -551,7 +551,6 @@
         dHead.addEventListener('click', () => { perPageOpen = !perPageOpen; showOpen(); });
         renderPerPage = () => {
           dBox.replaceChildren();
-          el('div', 'am-set-note', dBox).textContent = 'Pages you leave alone use the main Dim and Blur.';
           for (const [k, label] of PAGES) {
             el('div', 'am-set-pagehead', dBox).textContent = label + (k === curPage ? ' (this page)' : '');
             ui.range(dBox, 'Dim', 0, 100, 1, '%', () => dimFor(k), v => {

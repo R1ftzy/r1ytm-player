@@ -12,7 +12,7 @@
     { group: 'Bar & menus', sub: 'Transparency', key: 'menuBlur', label: 'Menu blur', min: 0, max: 80, step: 1, def: 40, unit: 'px',
       css: v => ['--am-menu-blur', v + 'px'], scope: '.am-menu, .am-search-glass' },
     { group: 'Bar & menus', sub: 'Glass', key: 'refract', type: 'toggle', label: 'Refraction', min: 0, max: 1, def: 0,
-      note: () => canRefract ? 'Bends the background at the edges of the bar' : 'Needs Chrome, Edge or Brave',
+      note: () => canRefract ? '' : 'Needs Chrome, Edge or Brave',
       disabled: () => !canRefract },
     { group: 'Bar & menus', sub: 'Glass', key: 'refractStrength', label: 'Refraction strength', min: 10, max: 200, step: 1, def: 90, unit: 'px',
       dep: 'refract' },
@@ -22,27 +22,22 @@
       css: v => ['--am-menu-size', v / 100], scope: '.am-menu' },
     { group: 'Bar & menus', sub: 'Size & position', key: 'barPos', type: 'choice', label: 'Position',
       options: [['Bottom', 0], ['Top', 1], ['Left', 2], ['Right', 3]],
-      min: 0, max: 3, def: 0, change: () => { placeBar(); hideBase(); },
-      note: () => "Top + Compact sits in YouTube Music's header, Left in its sidebar. Phones, and windows too short for Left / Right, use the bottom" },
+      min: 0, max: 3, def: 0, change: () => { placeBar(); hideBase(); } },
     { group: 'Bar & menus', sub: 'Size & position', key: 'barFloat', type: 'toggle', label: 'Floating', min: 0, max: 1, def: 1,
-      change: () => { placeBar(); hideBase(); },
-      note: () => "Off: the bar fills the width and sits on the edge of the window, like YouTube Music's own" },
+      change: () => { placeBar(); hideBase(); } },
     // bar-position.js: with the bar in YTM's expanded sidebar (Left + Compact)
     { group: 'Bar & menus', sub: 'Size & position', key: 'sideNoLine', type: 'toggle', label: 'Hide sidebar edge line', min: 0, max: 1, def: 1,
-      change: () => placeBar(), note: () => "Left + Compact, in the sidebar: no line down the sidebar's edge" },
+      change: () => placeBar() },
     { group: 'Bar & menus', sub: 'Size & position', key: 'sideFitList', type: 'toggle', label: 'Sidebar list ends above the bar', min: 0, max: 1, def: 1,
-      change: () => placeBar(), note: () => 'Left + Compact, in the sidebar: your library list scrolls in the space above the bar. Off: it runs behind the bar' },
-    { group: 'Bar & menus', sub: 'Size & position', key: 'easyTrack', type: 'toggle', label: 'Easy progress bar', min: 0, max: 1, def: 1,
-      note: () => 'Grows when you point at it, easier to drag' },
+      change: () => placeBar() },
+    { group: 'Bar & menus', sub: 'Size & position', key: 'easyTrack', type: 'toggle', label: 'Easy progress bar', min: 0, max: 1, def: 1 },
     // peek.js, autohide.js
-    { group: 'Bar & menus', sub: 'Behavior', key: 'peek', type: 'toggle', label: 'Up-next peek', min: 0, max: 1, def: 1,
-      note: () => 'Point at the next button to see the next song' },
-    { group: 'Bar & menus', sub: 'Behavior', key: 'autoHide', type: 'toggle', label: 'Auto-hide', min: 0, max: 1, def: 0,
-      note: () => 'The bar hides when you are not using it, and comes back when you point near it. Not on phones' },
+    { group: 'Bar & menus', sub: 'Behavior', key: 'peek', type: 'toggle', label: 'Up-next peek', min: 0, max: 1, def: 1 },
+    { group: 'Bar & menus', sub: 'Behavior', key: 'autoHide', type: 'toggle', label: 'Auto-hide', min: 0, max: 1, def: 0 },
     { group: 'Bar & menus', sub: 'Behavior', key: 'autoHideDelay', type: 'choice', label: 'Hide after',
       options: [['2 s', 2], ['4 s', 4], ['8 s', 8]], min: 2, max: 8, def: 4, dep: 'autoHide' },
     { group: 'Bar & menus', sub: 'Behavior', key: 'autoHideSong', type: 'toggle', label: 'Show on a new song', min: 0, max: 1, def: 1,
-      dep: 'autoHide', note: () => 'For a few seconds' },
+      dep: 'autoHide' },
     // every r1ytm animation (helpers.js: motionK, dur(), motionCss()); applySettings() applies them. Shown on the Look
     // page (themes.js), so no group here
     { key: 'anim', type: 'toggle', label: 'Animations', min: 0, max: 1, def: 1 },
@@ -61,57 +56,72 @@
     { key: 'aiListAis', min: 0, max: 1, def: 0, change: () => { aiScanAll(); aiLoadLists(); } },
     // visualiser.js: shown on the Look page (after Animations); its look changes at once (visRedo)
     { group: 'Look', sub: 'Visualiser', key: 'visualiser', type: 'toggle', label: 'Visualiser', min: 0, max: 1, def: 0,
-      change: () => { applySound(); syncVis(); }, note: () => 'The music as bars growing out of the player bar. Needs animations on' },
+      change: () => { applySound(); syncVis(); } },
     { group: 'Look', sub: 'Visualiser', key: 'visPlayerOnly', type: 'toggle', label: 'Only on the player page', min: 0, max: 1, def: 0,
-      dep: 'visualiser', change: () => syncVis(), note: () => 'Off: on every page' },
+      dep: 'visualiser', change: () => syncVis() },
     { group: 'Look', sub: 'Visualiser', key: 'visStyle', type: 'choice', label: 'Style',
       options: [['Bars', 0], ['Line', 1], ['Dots', 2], ['Matrix', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
     { group: 'Look', sub: 'Visualiser', key: 'visColor', type: 'choice', label: 'Color',
-      options: [['White', 0], ['Album', 1], ['Rainbow', 2], ['Pink', 3], ['Glass', 5], ['Custom', 4]], min: 0, max: 5, def: 0, dep: 'visualiser',
-      change: () => visRedo(), note: () => "Album: a color from the cover of the song playing. Glass: blurred like the bar, with the bar's opacity and blur" },
+      options: [['White', 0], ['Album', 1], ['Rainbow', 2], ['Gradient', 6], ['Custom', 4], ['Glass', 5]], min: 0, max: 6, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
     { group: 'Look', sub: 'Visualiser', key: 'visCustom', type: 'color', label: 'Custom color', min: 0, max: 0xffffff, def: 0x22e06b,
-      dep: 'visualiser', change: () => { if (settings.visColor !== 4) { settings.visColor = 4; saveSettings(); } },
-      note: () => 'Picking one switches Color to Custom' },
-    { group: 'Look', sub: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser',
-      note: () => 'Across a full-width bar. A shorter bar shows fewer, the same size' },
+      dep: () => !!settings.visualiser && settings.visColor === 4 },
+    // Gradient: 2 to 8 colors (visGradN), kept as visG0..visG7 (the 'colors' row shows the first visGradN of them)
+    { group: 'Look', sub: 'Visualiser', key: 'visGradN', type: 'colors', label: 'Gradient colors', min: 2, max: 8, def: 3,
+      keys: ['visG0', 'visG1', 'visG2', 'visG3', 'visG4', 'visG5', 'visG6', 'visG7'],
+      dep: () => !!settings.visualiser && settings.visColor === 6, change: () => visRedo() },
+    ...[0xfa2d48, 0xff9f0a, 0x5e5ce6, 0x30d158, 0x64d2ff, 0xbf5af2, 0xffd60a, 0xffffff].map((def, i) =>
+      ({ key: 'visG' + i, min: 0, max: 0xffffff, def })),
+    { group: 'Look', sub: 'Visualiser', key: 'visArtN', label: 'Album colors', min: 1, max: 5, step: 1, def: 3, unit: '',
+      dep: () => !!settings.visualiser && settings.visColor === 1, change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visGradDir', type: 'choice', label: 'Gradient direction',
+      options: [['Horizontal', 0], ['Vertical', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visFlowMode', type: 'choice', label: 'Flow',
+      options: [['Steady', 0], ['Wave', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visFlow', label: 'Flow speed', min: 0, max: 10, step: 0.5, def: 3, unit: '',
+      fmt: v => +v ? (+v).toFixed(1) : 'Still', dep: () => visGradOn() },
+    { group: 'Look', sub: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser' },
     // its most follows Count (lim): wider than a slot, the bars would overlap
     { group: 'Look', sub: 'Visualiser', key: 'visWidth', label: 'Width', min: 1, max: 40, step: 1, def: 10, unit: 'px',
-      lim: () => visWidthMax(), dep: () => !!settings.visualiser && settings.visStyle !== 1,
-      note: () => 'Bars and dots, and the size of the Matrix letters. Line has none' },
-    { group: 'Look', sub: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
-      change: () => visRedo(), note: () => 'Low notes in the middle, high notes out at both ends' },
-    { group: 'Look', sub: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
-      change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 50, unit: '%', dep: 'visualiser',
-      note: () => 'Low: the bars jump with every beat. High: they glide' },
-    { group: 'Look', sub: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 46, unit: 'px', dep: 'visualiser',
+      lim: () => visWidthMax(), dep: () => !!settings.visualiser && settings.visStyle !== 1 },
+    { group: 'Look', sub: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 80, unit: 'px', dep: 'visualiser',
       change: () => visRedo() },
     { group: 'Look', sub: 'Visualiser', key: 'visOpacity', label: 'Opacity', min: 15, max: 100, step: 5, def: 100, unit: '%',
-      dep: () => !!settings.visualiser && settings.visColor !== 5, note: () => "Glass uses the bar's own opacity and blur" },
+      dep: () => !!settings.visualiser && settings.visColor !== 5 },
+    { group: 'Look', sub: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visPin', type: 'toggle', label: 'Pin the ends', min: 0, max: 1, def: 1, dep: 'visualiser' },
+    { group: 'Look', sub: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 80, unit: '%', dep: 'visualiser' },
+    { group: 'Look', sub: 'Visualiser', key: 'visShape', type: 'choice', label: 'Shape',
+      options: [['None', 0], ['Monstercat', 1], ['Waves', 2]], min: 0, max: 2, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visPeaks', type: 'choice', label: 'Peaks',
+      options: [['Off', 0], ['Fall', 1], ['Fade', 2], ['Bounce', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visGravity', label: 'Peak gravity', min: 1, max: 10, step: 0.2, def: 3.8, unit: '',
+      fmt: v => (+v).toFixed(1), dep: () => !!settings.visualiser && (settings.visPeaks === 1 || settings.visPeaks === 3) },
+    { group: 'Look', sub: 'Visualiser', key: 'visFps', type: 'choice', label: 'Frame rate',
+      options: [['30', 30], ['60', 60], ['120', 120], ['Screen', 0]], min: 0, max: 120, def: 60, dep: 'visualiser' },
     // playback speed (syncSpeed below). Kept in % so the steps stay whole numbers; shown as 1.25×
     { group: 'Sound', sub: 'Speed', key: 'speed', label: 'Speed', min: 50, max: 200, step: 1, def: 100, unit: '%',
       fmt: v => fmtSpeed(v / 100) },
-    { group: 'Sound', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1,
-      note: () => 'Off: the pitch goes up and down with the speed (nightcore / slowed)' },
+    { group: 'Sound', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1 },
     // Misc, the last category of the panel (see LATE_GROUPS): YouTube Music's header, updates, experimental features.
     // Its cards show in this order (order of first appearance).
     { group: 'Misc', sub: 'Header', key: 'brand', type: 'toggle', label: 'R1ytm logo', min: 0, max: 1, def: 0,
-      change: () => syncBrand(), note: () => "R1ytm in place of “Music” in YouTube Music's logo, top left" },
+      change: () => syncBrand() },
     // changelog.js: the "What's new" popup after an update. An 'action' row is a button, it has no value of its own
-    { group: 'Misc', sub: 'Updates', key: 'whatsNew', type: 'toggle', label: "Show what's new after an update", min: 0, max: 1, def: 1,
-      note: () => 'A short list of the changes, once per new version' },
+    { group: 'Misc', sub: 'Updates', key: 'whatsNew', type: 'toggle', label: "Show what's new after an update", min: 0, max: 1, def: 1 },
     // tour.js: the feature tour, after an update and on request
-    { group: 'Misc', sub: 'Updates', key: 'tourAuto', type: 'toggle', label: 'Show the tour after updates', min: 0, max: 1, def: 1,
-      note: () => 'Points at what is new, on the page' },
+    { group: 'Misc', sub: 'Updates', key: 'tourAuto', type: 'toggle', label: 'Show the tour after updates', min: 0, max: 1, def: 1 },
     { group: 'Misc', sub: 'Updates', key: 'tourOpen', type: 'action', label: 'Take the tour', button: 'Start', min: 0, max: 0, def: 0,
-      run: () => startTour(), note: () => 'Everything r1ytm can do, step by step' },
+      run: () => startTour() },
     { group: 'Misc', sub: 'Updates', key: 'whatsNewOpen', type: 'action', label: "What's new", button: 'Open',
-      min: 0, max: 0, def: 0, run: () => openChangelog('all'), note: () => 'Every version so far' },
+      min: 0, max: 0, def: 0, run: () => openChangelog('all') },
     // title-links.js: the volume control (shown in Bar & menus, after Behavior)
-    { group: 'Bar & menus', sub: 'Volume', key: 'volPct', type: 'toggle', label: 'Show volume %', min: 0, max: 1, def: 0,
-      note: () => 'Next to the volume slider while it is open' },
-    { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0,
-      note: () => 'Scroll on the volume button: off, down turns it up; on, down turns it down' },
+    { group: 'Bar & menus', sub: 'Volume', key: 'volPct', type: 'toggle', label: 'Show volume %', min: 0, max: 1, def: 0 },
+    { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0 },
     // share.js: the format "Copy link" uses (the others are one click further in the menu)
     { group: 'Misc', sub: 'Sharing', key: 'copyFormat', type: 'choice', label: 'Copy link as',
       options: [['YouTube', 0], ['YT Music', 1], ['Short', 2], ['Koutube', 3], ['Markdown', 4]], min: 0, max: 4, def: 0,
@@ -122,8 +132,7 @@
       note: () => 'Answers “Listen on this device?” with Switch. If someone else really uses your account, this stops their music' },
     // backup.js: one file with every setting, to move them to another browser or device
     { group: 'Misc', sub: 'Backup', key: 'backupExport', type: 'action', label: 'Export settings', button: 'Export',
-      min: 0, max: 0, def: 0, run: (b, note) => exportSettings(note),
-      note: () => 'A file with every setting, the font and the background' },
+      min: 0, max: 0, def: 0, run: (b, note) => exportSettings(note) },
     { group: 'Misc', sub: 'Backup', key: 'backupImport', type: 'action', label: 'Import settings', button: 'Import',
       min: 0, max: 0, def: 0, run: (b, note) => importSettings(note),
       note: () => { const m = backupMsg; backupMsg = ''; return m || 'Replaces every setting with the ones in the file'; } },
@@ -132,22 +141,19 @@
     { group: 'Misc', sub: 'Your data', key: 'wipeAll', type: 'action', label: 'Remove all r1ytm data', button: 'Remove',
       min: 0, max: 0, def: 0, run: (b, note) => wipeAll(b, note),
       note: () => 'Every setting, preset, font, background, shortcut and AI mark on this browser. The page reloads' },
-    { group: 'Misc', sub: 'Experimental', key: 'vinyl', type: 'toggle', label: 'Vinyl', min: 0, max: 1, def: 0,
-      note: () => 'The art turns into a spinning record, centered on the left edge. Not in video mode or on phones' },
+    { group: 'Misc', sub: 'Experimental', key: 'vinyl', type: 'toggle', label: 'Vinyl', min: 0, max: 1, def: 0 },
     { group: 'Misc', sub: 'Experimental', key: 'vinylSpin', type: 'choice', label: 'Spin',
       options: [['Still', 0], ['Slow', 1], ['Medium', 2], ['33⅓ rpm', 3]], min: 0, max: 3, def: 1, dep: 'vinyl',
-      css: v => ['--am-vinyl-dur', VINYL_SPIN[v] + 's'], scope: '.am-vinyl',
-      note: () => 'Stops while the music is paused' },
-    { group: 'Misc', sub: 'Experimental', key: 'popPage', type: 'toggle', label: 'Player page pop', min: 0, max: 1, def: 0,
-      note: () => 'Left / right bar: the player page zooms out of the bar\'s art, and back into it' },
+      css: v => ['--am-vinyl-dur', VINYL_SPIN[v] + 's'], scope: '.am-vinyl' },
+    { group: 'Misc', sub: 'Experimental', key: 'popPage', type: 'toggle', label: 'Player page pop', min: 0, max: 1, def: 0 },
     // zen screen (zen.js reads these when zen opens); shown after Font / Background (see LATE_GROUPS).
     // A 'choice' is a row of segment buttons; its value is the number next to each label.
     { group: 'Zen', sub: 'Look', key: 'zenLayout', type: 'choice', label: 'Layout', options: [['Auto', 0], ['Wide', 1], ['4:3', 2]],
-      min: 0, max: 2, def: 0, note: () => 'Auto picks by the window shape' },
+      min: 0, max: 2, def: 0 },
     { group: 'Zen', sub: 'Look', key: 'zenBigFont', type: 'choice', label: 'Title font', options: [['Serif', 0], ['Sans', 1], ['Yours', 2]],
-      min: 0, max: 2, def: 0, note: () => 'Greeting, song title and artist. Yours: the font set under Font' },
+      min: 0, max: 2, def: 0 },
     { group: 'Zen', sub: 'Look', key: 'zenSmallFont', type: 'choice', label: 'Text font', options: [['Sans', 0], ['Serif', 1], ['Yours', 2]],
-      min: 0, max: 2, def: 0, note: () => 'Album, clock, lyrics and buttons' },
+      min: 0, max: 2, def: 0 },
     { group: 'Zen', sub: 'Show', key: 'zenGreeting', type: 'toggle', label: 'Greeting', min: 0, max: 1, def: 1 },
     { group: 'Zen', sub: 'Show', key: 'zenAlbum', type: 'toggle', label: 'Album', min: 0, max: 1, def: 1 },
     { group: 'Zen', sub: 'Show', key: 'zenArtist', type: 'toggle', label: 'Artist', min: 0, max: 1, def: 1 },
@@ -157,16 +163,14 @@
     { group: 'Zen', sub: 'Line endings', key: 'zenTitleEnd', type: 'choice', label: 'Title ends with', options: ZEN_ENDS, min: 0, max: 2, def: 0 },
     { group: 'Zen', sub: 'Line endings', key: 'zenAlbumEnd', type: 'choice', label: 'Album ends with', options: ZEN_ENDS, min: 0, max: 2, def: 0, dep: 'zenAlbum' },
     { group: 'Zen', sub: 'Line endings', key: 'zenDot', type: 'choice', label: 'Artist ends with', options: ZEN_ENDS, min: 0, max: 2, def: 1, dep: 'zenArtist' },
-    { group: 'Zen', sub: 'Show', key: 'zenClock', type: 'toggle', label: 'Clock', min: 0, max: 1, def: 1,
-      note: () => 'The time left, or the time in zen with no limit' },
+    { group: 'Zen', sub: 'Show', key: 'zenClock', type: 'toggle', label: 'Clock', min: 0, max: 1, def: 1 },
     { group: 'Zen', sub: 'Lyrics', key: 'zenLyrics', type: 'choice', label: 'Lyrics', options: [['Off', 0], ['1 line', 1], ['2 lines', 2]],
       min: 0, max: 2, def: 0,
-      note: () => hasBetterLyrics() ? 'From Better Lyrics. 2 lines: the next line under the current one' : 'Needs the Better Lyrics extension',
+      note: () => hasBetterLyrics() ? '' : 'Needs the Better Lyrics extension',
       disabled: () => !hasBetterLyrics() },
     { group: 'Zen', sub: 'Lyrics', key: 'zenLyricsPos', type: 'choice', label: 'Lyrics position', options: [['Bottom', 0], ['Under title', 1]],
-      min: 0, max: 1, def: 0, dep: 'zenLyrics', note: () => 'Above the buttons, or under the text at the top' },
-    { group: 'Zen', sub: 'Lyrics', key: 'zenLyricsSmooth', type: 'toggle', label: 'Smooth lyrics', min: 0, max: 1, def: 0, dep: 'zenLyrics',
-      note: () => 'Lines slide up and fade, instead of a hard cut' },
+      min: 0, max: 1, def: 0, dep: 'zenLyrics' },
+    { group: 'Zen', sub: 'Lyrics', key: 'zenLyricsSmooth', type: 'toggle', label: 'Smooth lyrics', min: 0, max: 1, def: 0, dep: 'zenLyrics' },
     // how this panel looks: categories on the side (1, Modern) or the original long list (0, Legacy). No group: it is
     // the switch in the panel's footer, not a row
     { key: 'setLayout', min: 0, max: 1, def: 1 },
@@ -301,6 +305,7 @@
     return out;
   };
   const settings = loadSettings();
+  if (settings.visColor === 3) settings.visColor = 0;      // Pink (before 2.0) is gone
   /* playback speed and pitch, on YTM's <video>. YTM can set the rate back to 1 (a new song, a new video element), so
      the sync loop calls this every tick and sets it again. At 1× it lets go after setting 1 once, so it doesn't fight
      anything else that changes the speed. The 3-dot button shows the speed while it is not 1×. */
@@ -388,6 +393,7 @@
     lg.append(ytLogo());
     const ht = el('div', 'am-set-htext', head);
     el('div', 'am-set-title', ht).textContent = 'r1ytm';
+    tourHint(head);                                    // tour.js: "finish the tour", until it is done
     const x = el('button', 'am-set-x', head);
     x.title = 'Close';
     x.append(svg(P_CLOSE));
@@ -424,6 +430,44 @@
           const cur = off ? s.options[0][1] : settings[s.key];
           btns.forEach(([b, v]) => { b.classList.toggle('am-on', cur === v); b.setAttribute('aria-pressed', String(cur === v)); });
           showDeps();
+        };
+        show();
+        ranges.push(show);
+        return;
+      }
+      if (s.type === 'colors') {                          // a list of colors: s.key is how many, s.keys hold them
+        const row = el('div', 'am-set-row am-set-inline', section);
+        if (s.dep) deps.push([row, s.dep]);
+        const lt = el('div', 'am-set-ltext', row);
+        el('div', 'am-set-label', lt).textContent = s.label;
+        if (s.note) el('div', 'am-set-note', lt).textContent = s.note();
+        const box = el('div', 'am-set-colors', row);
+        const hex = k => '#' + (settings[k] | 0).toString(16).padStart(6, '0');
+        const setN = n => {
+          settings[s.key] = Math.max(s.min, Math.min(s.max, n));
+          saveSettings(); show();
+          if (s.change) s.change();
+        };
+        let built = 0;
+        const show = () => {
+          showDeps();
+          if (built === settings[s.key]) return;            // only rebuilt when the number changes (not while one is picked)
+          built = settings[s.key];
+          box.textContent = '';
+          s.keys.slice(0, settings[s.key]).forEach((k, i) => {
+            const inp = el('input', 'am-set-color', box);
+            inp.type = 'color';
+            inp.value = hex(k);
+            inp.setAttribute('aria-label', s.label + ' ' + (i + 1));
+            inp.addEventListener('input', () => { settings[k] = parseInt(inp.value.slice(1), 16) || 0; saveSettings(); });
+          });
+          [['−', -1, 'Take the last color away'], ['+', 1, 'Add a color']].forEach(([t, d, title]) => {
+            const b = el('button', 'am-set-btn am-set-soft am-set-colbtn', box);
+            b.textContent = t;
+            b.title = title;
+            b.disabled = settings[s.key] + d < s.min || settings[s.key] + d > s.max;
+            b.addEventListener('click', () => setN(settings[s.key] + d));
+          });
         };
         show();
         ranges.push(show);
@@ -780,6 +824,7 @@
     .am-set-card { border-radius: 14px; background: rgb(255 255 255 / .06); padding: 4px 14px; }
     .am-set-row { display: block; padding: 11px 0; cursor: default; }
     .am-set-row + .am-set-row { border-top: 1px solid rgb(255 255 255 / .07); }
+    .am-set-row > .am-set-label + .am-set-seg { margin-top: 10px; }        /* a label over its choices (AI songs filter) */
     .am-set-rowtop { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 9px; }
     .am-set-label { font-size: 13.5px; }
     .am-set-val { font-size: 12.5px; color: rgb(255 255 255 / .55); font-variant-numeric: tabular-nums; }
@@ -819,6 +864,9 @@
     .am-set-footlay { display: flex; align-items: center; gap: 8px; margin-left: auto; }
     .am-set-footlay > .am-set-note { margin: 0; }
     .am-set-seg { flex-shrink: 0; }
+    .am-set-colors { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 60%; }
+    .am-set-colbtn { min-width: 30px; padding: 0 8px; }
+    .am-set-colors .am-set-color { width: 32px; }
     .am-set-segbtn:disabled { cursor: default; }
     .am-set-segbtn { min-width: 1.1em; text-align: center; }
     .am-set-segbtn:disabled:hover { color: rgb(255 255 255 / .7); }

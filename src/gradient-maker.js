@@ -159,7 +159,7 @@
   };
 
   let gmEl = null;
-  let gmApi = null;              // while open: { surprise, close, painted() } (the tour shows the maker with it)
+  let gmApi = null;              // while open: { surprise, close, lock(), painted(), changed() } (the tour shows the maker with it)
   let gmOpening = false, gmAbort = false;   // reading the saved strokes; gmShut during that stops the open
   // close the maker unsaved, also while it is still opening (the tour uses this)
   const gmShut = () => {
@@ -353,10 +353,18 @@
       gmApi = null;
       for (const c of gmTmps) c.width = c.height = 0;      // free the work canvases
     };
-    ui.button(foot, 'Cancel', close, 'am-set-plain');
-    gmApi = { surprise, close, painted: () => painted, changed: () => changed };
+    const cancel = ui.button(foot, 'Cancel', close, 'am-set-plain');
     const apply = el('button', 'am-set-btn am-set-primary', foot);
     apply.textContent = 'Apply';
+    // lock(true): the tour still has steps in the maker; closing it now would leave the tour pointing at nothing
+    let locked = false;
+    const lock = on => {
+      if (on === locked || apply.textContent !== 'Apply') return;
+      locked = on;
+      for (const b of [cancel, apply]) { b.disabled = on; b.title = on ? 'Finish the gradient steps first' : ''; }
+      foot.classList.toggle('am-gm-locked', on);
+    };
+    gmApi = { surprise, close, lock, painted: () => painted, changed: () => changed };
     apply.addEventListener('click', async () => {
       apply.disabled = true;
       apply.textContent = 'Saving…';
@@ -477,6 +485,7 @@
     .am-gm-panel .am-set-foot { position: sticky; bottom: -14px; z-index: 5; margin: 12px -14px -14px; padding: 10px 14px 14px;
       background: rgb(28 28 30); border-radius: 0 0 22px 22px; }
     .am-gm-panel .am-set-primary { transition: box-shadow .3s, background .3s; }
+    .am-gm-locked .am-set-btn { opacity: .4; cursor: not-allowed; box-shadow: none; }
     .am-gm-changed .am-gm-panel .am-set-primary { background: #22e06b; color: #04150a;
       box-shadow: 0 0 0 3px rgb(34 224 107 / .25), 0 0 18px rgb(34 224 107 / .45); }
     .am-gm-sw { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }

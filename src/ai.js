@@ -219,14 +219,7 @@
     const row = el('div', 'am-set-row', card);
     el('div', 'am-set-label', row).textContent = 'AI-generated songs';
     ui.seg(row, [['Off', 0], ['Mark', 1], ['Skip', 2], ['Hide', 3]], () => settings.aiMode,
-      v => { settings.aiMode = v; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists(); explain(); }, 'am-set-wide');
-    const note = el('div', 'am-set-note', card);
-    note.style.margin = '-4px 0 10px';
-    const explain = () => { note.textContent = ['No checks and no marks',
-      'An "AI" mark on songs by AI artists',
-      'Marked, and skipped when they start. Never a song you picked yourself',
-      'Skipped, and hidden from lists. In the queue and on your playlists they are dimmed, not hidden'][settings.aiMode]; };
-    explain();
+      v => { settings.aiMode = v; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists(); }, 'am-set-wide');
 
     el('div', 'am-set-subhead', p).textContent = 'Lists';
     const lc = el('div', 'am-set-card', p);
@@ -246,7 +239,7 @@
           (i && i.error ? '. Last update failed: ' + i.error : '');
       }
       const v = Object.values(aiMarks);
-      mine.textContent = 'Your marks: ' + v.filter(x => x === 1).length + ' AI, ' + v.filter(x => x === 0).length + ' not AI. Set them in the 3-dot menus';
+      mine.textContent = 'Your marks: ' + v.filter(x => x === 1).length + ' AI, ' + v.filter(x => x === 0).length + ' not AI';
     };
     aiPanelRefresh();
     const cr = el('div', 'am-set-note', p);

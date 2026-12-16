@@ -1,8 +1,11 @@
   /* ---------- tour: a guided walk through every feature, on the real page ---------- */
-  // Who sees what: every step has an id, and the ids already seen are kept (localStorage "am-tour-seen"). After the page
-  // loads, the steps not seen yet are shown: all of them on a first install (and on the first version with the tour),
-  // later only the ones added since. "Later" keeps them for the next page load;
-  // "Skip tour", the close button, Esc and finishing mark them as seen. Settings > Misc > Updates replays all of it.
+  // Who sees what: the tiles come up on every page load until "Don't show this again" (am-tour-hide) is ticked. Each
+  // step has an id, and the ids already offered are kept (localStorage "am-tour-seen"): steps added since then are
+  // shown as "What's new".
+  // Start runs only the basics (basic: true); each tile runs its chapter; every run ends back on the tiles, where Start
+  // becomes "Start listening". The steps shown are kept (am-tour-done: ticks on the tiles); once every part is done,
+  // "Don't show this again" (am-tour-hide) ticks itself. Until then the settings show a hint (tourHint).
+  // Settings > Misc > Updates opens the tiles any time.
   // Console: amTour() the full tour, amTour('2.0.0') as an update from that version would show it.
   // It starts on a page of tiles, one per chapter. In a step, the parts pointed at are cut out of the dark cover and
   // stay live: the user clicks, drags and points at the real bar and settings and sees the change. Everything else is
@@ -15,6 +18,9 @@
   const TOUR_FULL_KEY = 'am-tour-full';       // '1': the whole tour was done or skipped once; before that, every step is shown
   const TOUR_FIRST = '2.0.0';                  // the first version with the tour: an update from before it shows everything
   const TOUR_WAIT_MS = 2500;
+  const TOUR_DONE_KEY = 'am-tour-done';       // ids of the steps shown so far: the ticks on the tiles
+  const TOUR_HIDE_KEY = 'am-tour-hide';       // '1': "Don't show this again" (ticked by hand, or by going through every part)
+  const TOUR_HINT_KEY = 'am-tour-nohint';     // '1': the hint in the settings ("finish the tour") told never to come back
   const TOUR_KEYS_KEY = 'am-tour-keys';        // '1': the arrow keys were used, so the hint under the card is gone                   // after the page loads
   // worked out now, before any file below writes its own keys
   const tourFresh = store.get(TOUR_SEEN_KEY, null) === null && (store.get(TOUR_FRESH_KEY, '') === '1' ||
@@ -81,8 +87,7 @@
   // the chapters: the tiles on the first page. w / h: the tile's size in grid cells
   const TOUR_CHAPTERS = {
     'The bar': { color: '#fa586a', w: 2, h: 1, icon: P.play },
-    'Set it up': { color: '#2d89ef', w: 1, h: 1,
-      icon: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z' },
+    'Visualiser': { color: '#2d89ef', w: 1, h: 1, icon: 'M3 9h3v6H3zm5-5h3v16H8zm5 3h3v10h-3zm5 4h3v2h-3z' },
     'Look': { color: '#9f00a7', w: 1, h: 1,
       icon: 'M12 3a9 9 0 000 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z' },
     'Sound': { color: '#00a300', w: 2, h: 1, icon: 'M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z' },
@@ -137,15 +142,15 @@
         });
       },
       try: { text: 'Waiting for a song…', done: () => !tourIdle() } },
-    { id: 'bar', since: '1.0.0', ch: 'The bar', title: 'Your new bar',
+    { id: 'bar', basic: true, since: '1.0.0', ch: 'The bar', title: 'Your new bar',
       text: 'Play, skip, shuffle, repeat. Drag the line to seek.',
       target: () => [bar],
       try: { text: 'Click the art to open the player', done: () => document.documentElement.classList.contains('am-player-open') } },
-    { id: 'song', since: '1.0.0', ch: 'The bar', title: 'Links everywhere',
+    { id: 'song', basic: true, since: '1.0.0', ch: 'The bar', title: 'Links everywhere',
       text: 'Title, artist and album take you there. The heart likes it.',
       when: () => formNow !== 'rail',                       // upright: the title is in the tape, not beside the art
       target: () => [art, info, likeBtn] },
-    { id: 'layouts', since: '1.8.0', ch: 'The bar', title: 'Put it anywhere',
+    { id: 'layouts', basic: true, since: '1.8.0', ch: 'The bar', title: 'Put it anywhere',
       text: 'Pick a side and a shape.',
       when: () => !isMobile(),
       target: () => [bar],
@@ -177,29 +182,43 @@
       text: 'Open one. Click it again to close.',
       target: () => [lyricsBtn, queueBtn] },
 
-    { id: 'settings', since: '1.3.0', ch: 'Set it up', title: 'Settings live here',
+    { id: 'settings', basic: true, since: '1.3.0', ch: 'The bar', title: 'Settings live here',
       text: () => 'The r1ytm entry in the sidebar' + (tourKey('settings') ? ', or ' + tourKey('settings') : '') + '.',
       target: () => [tourGuide('r1ytm')], side: 'right' },
-    { id: 'behavior', since: '1.9.4', ch: 'Set it up', title: 'Auto-hide',
+    { id: 'behavior', since: '1.9.4', ch: 'The bar', title: 'Auto-hide',
       text: 'The bar hides until you need it.',
       set: { cat: 'Bar & menus', rows: ['Auto-hide', 'Hide after', 'Show on a new song'] }, also: () => [bar] },
-    { id: 'glass', since: '1.3.0', ch: 'Set it up', title: 'Glass',
+    { id: 'glass', since: '1.3.0', ch: 'The bar', title: 'Glass',
       text: 'Drag a slider and watch the bar.',
       set: { cat: 'Bar & menus', rows: ['Bar opacity', 'Bar blur', 'Bar size'] }, also: () => [bar] },
 
-    { id: 'presets', since: '1.9.5', ch: 'Look', title: 'One-click looks',
+    // the visualiser in parts of a few rows each, side by side in the settings: each part fits on screen
+    { id: 'visualiser', since: '2.0.0', ch: 'Visualiser', title: 'Visualiser',
+      text: 'The music dances out of the bar. Pick a style.',
+      set: { cat: 'Look', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
+      try: { text: 'Turn it on', done: () => !!settings.visualiser } },
+    { id: 'visualiser-color', since: '2.0.0', ch: 'Visualiser', title: 'Its colors',
+      text: "White, the cover's colors, a rainbow, your own gradient or glass.",
+      set: { cat: 'Look', rows: ['Color', 'Custom color', 'Gradient colors', 'Album colors'] }, also: () => [bar] },
+    { id: 'visualiser-flow', since: '2.0.0', ch: 'Visualiser', title: 'Colors on the move',
+      text: 'A gradient can flow along the bars or up them. Wave sends a ripple out from every jump.',
+      set: { cat: 'Look', rows: ['Gradient direction', 'Flow', 'Flow speed'] }, also: () => [bar] },
+    { id: 'visualiser-size', since: '2.0.0', ch: 'Visualiser', title: 'Its size',
+      text: 'How many bars, how wide, how tall, how see-through.',
+      set: { cat: 'Look', rows: ['Count', 'Width', 'Height', 'Opacity'] }, also: () => [bar] },
+    { id: 'visualiser-feel', since: '2.0.0', ch: 'Visualiser', title: 'Its shape',
+      text: 'From the middle out, soft ends, a glow.',
+      set: { cat: 'Look', rows: ['From the middle', 'Pin the ends', 'Glow'] }, also: () => [bar] },
+    { id: 'visualiser-motion', since: '2.0.0', ch: 'Visualiser', title: 'How it moves',
+      text: "cava's smooth motion, Monstercat hills, and peaks that fall, fade or bounce.",
+      set: { cat: 'Look', rows: ['Smoothing', 'Shape', 'Peaks', 'Peak gravity', 'Frame rate'] }, also: () => [bar] },
+
+    { id: 'presets', basic: true, since: '1.9.5', ch: 'Look', title: 'One-click looks',
       text: 'Try one. You can always come back.',
       set: { cat: 'Look', sub: 'Presets' }, also: () => [bar] },
     { id: 'art', since: '1.9.5', ch: 'Look', title: 'Art and motion',
       text: 'Sharper art, a glow from the cover, and how fast things move.',
       set: { cat: 'Look', rows: ['High-quality art', 'Art circle', 'Animations', 'Animation speed'] } },
-    { id: 'visualiser', since: '2.0.0', ch: 'Look', title: 'Visualiser',
-      text: 'The music dances out of the bar. Pick a style and a color.',
-      set: { cat: 'Look', rows: ['Visualiser', 'Style', 'Color', 'Custom color'] }, also: () => [bar],
-      try: { text: 'Turn it on', done: () => !!settings.visualiser } },
-    { id: 'visualiser-feel', since: '2.0.0', ch: 'Look', title: 'Make it move your way',
-      text: 'Where it shows, how many bars, a glow, how smooth, how tall.',
-      set: { cat: 'Look', rows: ['Only on the player page', 'Count', 'Width', 'From the middle', 'Glow', 'Smoothing', 'Height', 'Opacity'] }, also: () => [bar] },
     { id: 'font', since: '1.5.0', ch: 'Look', title: 'Your font',
       text: 'From your device, Google Fonts or a file.',
       set: { cat: 'Font' }, also: () => [bar] },
@@ -282,7 +301,8 @@
       set: { cat: 'Misc', rows: ['Vinyl', 'Spin', 'Player page pop'] }, also: () => [bar] },
   ];
 
-  /* which steps */
+  /* which steps. Start runs the basics (basic: true, and "play" before them); each tile runs its chapter. Every run
+     ends back on the tiles */
   // ids seen before the whole tour was taken once (test builds) don't count: a user from 1.9 gets the whole tour
   const tourSeen = () => {
     if (store.get(TOUR_FULL_KEY, '') !== '1') return new Set();
@@ -303,7 +323,47 @@
   // "play" is a helper, never news on its own
   const tourUnseen = () => { const seen = tourSeen(); return tourValid().filter(s => !seen.has(s.id) && s.id !== 'play'); };
   // the tour takes over from the "What's new" popup (changelog.js asks)
-  const tourDue = () => settings.tourAuto !== 0 && tourUnseen().length > 0;
+  // the tiles come up on every page load until "Don't show this again" is ticked (by hand, or by doing every part)
+  const tourDue = () => settings.tourAuto !== 0 && store.get(TOUR_HIDE_KEY, '') !== '1';
+  // progress: the steps shown so far, and the parts (chapters) with steps left. Going through every part ticks
+  // "Don't show this again"
+  const tourDone = () => {
+    try { const a = JSON.parse(store.get(TOUR_DONE_KEY, '[]')); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); }
+  };
+  // what isn't offered here at all (a phone, the peek off) is left out; "play", the tape and the rest are asked again
+  // when they come up
+  const tourHere = s => !s.when || s.id === 'tape' || s.when();
+  const tourParts = () => {
+    // only what is offered right now: a step skipped here (the tape with no tape) can't hold the tour open
+    const d = tourDone(), all = tourValid().filter(s => s.id !== 'play' && (!s.when || s.when()));
+    return Object.keys(TOUR_CHAPTERS).map(ch => {
+      const st = all.filter(s => s.ch === ch);
+      return { ch, n: st.length, left: st.filter(s => !d.has(s.id)).length };
+    }).filter(p => p.n);
+  };
+  const tourDoneAdd = id => {
+    const d = tourDone();
+    if (d.has(id)) return;
+    d.add(id);
+    store.set(TOUR_DONE_KEY, JSON.stringify([...d]));
+    if (!tourParts().some(p => p.left)) store.set(TOUR_HIDE_KEY, '1');
+  };
+  // the hint at the top of the settings (settings-panel.js): until the tour is done, hidden or the hint told to go
+  const tourHint = head => {
+    if (tourEl || store.get(TOUR_HIDE_KEY, '') === '1' || store.get(TOUR_HINT_KEY, '') === '1') return;
+    const parts = tourParts(), left = parts.filter(p => p.left).length;
+    if (!left) return;
+    const box = el('div', 'am-tour-sethint', head);
+    el('span', 'am-tour-sethint-t', box).textContent = left === parts.length ? 'New here? Take the tour' : 'Tour: ' + left + ' of ' + parts.length + ' parts left';
+    const go = el('button', 'am-tour-sethint-go', box);
+    go.type = 'button';
+    go.textContent = left === parts.length ? 'Start' : 'Continue';
+    go.addEventListener('click', () => startTour());
+    const never = el('button', 'am-tour-sethint-x', box);
+    never.type = 'button';
+    never.textContent = 'Never show again';
+    never.addEventListener('click', () => { store.set(TOUR_HINT_KEY, '1'); box.remove(); });
+  };
 
   /* geometry: everything in window pixels, { left, top, right, bottom } */
   const tourShown = n => {
@@ -324,8 +384,8 @@
     }
     return u;
   };
-  const tourPad = (t, p = 6) => t && { left: Math.max(2, t.left - p), top: Math.max(2, t.top - p),
-    right: Math.min(innerWidth - 2, t.right + p), bottom: Math.min(innerHeight - 2, t.bottom + p) };
+  const tourPad = (t, p = 6, py = p) => t && { left: Math.max(2, t.left - p), top: Math.max(2, t.top - py),
+    right: Math.min(innerWidth - 2, t.right + p), bottom: Math.min(innerHeight - 2, t.bottom + py) };
   // where the card goes: beside the target on the side asked for (or the first with room), else the corner or edge
   // that covers the least of it
   const tourSpot = (t, w, h, prefer) => {
@@ -443,7 +503,8 @@
       }
     } else if (s.target) main = tourRect(s.target());
     const isBar = s.target && !s.set && (s.target()[0] === bar || bar.contains(s.target()[0] || null));
-    main = tourPad(main);
+    // settings rows sit 14 px inside their card: the ring goes just past the card's edge, with room above and below
+    main = s.set ? tourPad(main, 16, 10) : tourPad(main);
     const out = [main && Object.assign(main, { k: isBar && formNow === 'rail' || s.target && s.target()[0] === bar ? 26 : 14 })];
     if (s.also && !tourIdle()) for (const n of s.also()) {
       const r = tourPad(tourRect([n]));
@@ -592,14 +653,30 @@
     if (how === 'off') root.remove(); else setTimeout(() => root.remove(), dur(180));
   };
 
-  // the next page in direction d whose step is offered now
-  const tourNext = d => {
-    for (let i = tour.i + d; i >= 0 && i < tour.pages.length; i += d) {
-      const s = tour.pages[i].step;
-      if (!s || !s.when || s.when()) { tourShow(i); return; }
-    }
-    if (d > 0) endTour('done');
+  // the gradient maker's steps (every frame): its Cancel and Apply are locked while more of its steps follow in this run.
+  // On the last one they work; closing it there (Apply or Cancel) goes on to the next step by itself
+  const tourGmWatch = () => {
+    const page = tour.pages[tour.i], s = page && page.step;
+    if (!s || !s.gm) return;
+    if (gmApi) {
+      tour.gmSeen = true;
+      const run = tour.run || [], k = run.indexOf(tour.i);
+      gmApi.lock(run.slice(k + 1).some(j => tour.pages[j].step.gm));
+    } else if (tour.gmSeen && !gmEl && !gmOpening) { tour.gmSeen = false; tour.gm = false; tourNext(1); }
   };
+  // the next page of the run (tour.run: page numbers) in direction d whose step is offered now; past either end of
+  // the run: back to the tiles
+  const tourNext = d => {
+    const run = tour.run || [];
+    for (let k = run.indexOf(tour.i) + d; k >= 0 && k < run.length; k += d) {
+      const s = tour.pages[run[k]].step;
+      if (!s.when || s.when()) { tourShow(run[k]); return; }
+    }
+    tourShow(0);
+  };
+  const tourRun = run => { tour.run = run; tour.i = 0; tourNext(1); };
+  // the basics done: Start closes the tour ("Start listening")
+  const tourBasicsDone = () => { const d = tourDone(); return tour.pages.every(p => !p.step || !p.step.basic || d.has(p.step.id)); };
 
   const tourButton = (parent, text, cls, fn) => {
     const b = el('button', 'am-set-btn ' + cls, parent);
@@ -624,11 +701,12 @@
   const tourHome = () => {
     const { home } = tourUi;
     home.replaceChildren();
-    const partial = tour.partial;
+    const partial = tour.partial, done = tourDone(), basics = !partial && tourBasicsDone();
     const head = el('div', 'am-tour-hhead', home);
     el('div', 'am-tour-hkick', head).textContent = 'r1ytm ' + VERSION_NAME;
-    el('div', 'am-tour-htitle', head).textContent = partial ? "What's new" : tourFresh ? 'Welcome' : 'Take a tour';
-    el('div', 'am-tour-hsub', head).textContent = partial ? 'A quick look at what was added.' : 'Pick a tile, or start from the top.';
+    el('div', 'am-tour-htitle', head).textContent = partial ? "What's new" : basics ? 'What next?' : tourFresh ? 'Welcome' : 'Take a tour';
+    el('div', 'am-tour-hsub', head).textContent = partial ? 'A quick look at what was added.' :
+      basics ? 'Pick a part to explore, or start listening.' : 'Start with the basics, or pick a tile.';
     // a pre-release (version_name like 2.0-pre): said so, under the title
     if (/pre|beta|rc/i.test(VERSION_NAME)) el('div', 'am-tour-hpre', head).textContent = 'Pre-release: things may still change before the full release.';
     const grid = el('div', 'am-tour-grid', home);
@@ -647,29 +725,52 @@
       b.addEventListener('click', go);
       return b;
     };
-    const steps = tour.pages.filter(p => p.step);
-    const start = tile(partial ? 'See it' : 'Start', steps.length + (steps.length === 1 ? ' step' : ' steps'), 'am-tour-start',
-      '#fa586a', 2, 2, P.play, () => tourNext(1));
+    // counted: what is offered right now (the tape step is left out while there is no tape)
+    const steps = tour.pages.filter(p => p.step && p.step.id !== 'play' && (!p.step.when || p.step.when()));
+    const ix = f => tour.pages.map((p, i) => p.step && f(p) ? i : -1).filter(i => i > 0);
+    const nb = steps.filter(p => p.step.basic).length;
+    // every step in order, then back to the tiles
+    if (!partial) {
+      const full = tourButton(head, '', 'am-tour-full', () => tourRun(ix(() => true)));
+      tourIcon(full, P.play, 'am-tour-fullicon');
+      el('span', null, full).textContent = 'Full tour';
+      el('span', 'am-tour-fullsub', full).textContent = steps.length + ' steps';
+    }
+    const start = partial ? tile('See it', steps.length + (steps.length === 1 ? ' step' : ' steps'), 'am-tour-start', '#fa586a', 2, 2, P.play,
+        () => tourRun(ix(() => true)))
+      : basics ? tile('Start listening', 'Close the tour', 'am-tour-start', '#fa586a', 2, 2, P.play, () => endTour('done'))
+      : tile('Start', 'The basics, ' + nb + ' steps', 'am-tour-start', '#fa586a', 2, 2, P.play,
+        () => tourRun(ix(p => p.step.basic || p.step.id === 'play')));
+    // the cover as the tile's own background, with the shade over it: a separate <img> could be painted over the
+    // label and stay so until something else repainted the tile
     if (!tourIdle() && art.src) {
-      const img = el('img', 'am-tour-tart', start);
-      img.alt = '';
-      img.src = art.src;
-      start.prepend(img);
+      start.classList.add('am-tour-hasart');
+      start.style.setProperty('--art', 'url(' + JSON.stringify(art.src) + ')');
     }
     const chapters = [...new Set(steps.map(p => p.ch))];
     for (const ch of chapters) {
       const c = TOUR_CHAPTERS[ch] || { color: '#555', w: 1, h: 1 };
-      const k = steps.filter(p => p.ch === ch).length;
-      const t = tile(ch, k + (k === 1 ? ' step' : ' steps'), '', c.color, partial ? 1 : c.w, c.h, c.icon, () => {
-        const i = tour.pages.findIndex(p => p.ch === ch);
-        tour.i = i - 1;
-        tourNext(1);
-      });
-      if (steps.some(p => p.ch === ch && p.isNew)) el('span', 'am-tour-tnew', t).textContent = 'New';
+      const mine = steps.filter(p => p.ch === ch), k = mine.length, left = mine.filter(p => !done.has(p.step.id)).length, all = !left;
+      const t = tile(ch, all ? 'Done' : left < k ? left + ' of ' + k + ' left' : k + (k === 1 ? ' step' : ' steps'), all ? 'am-tour-tdone' : '', c.color, partial ? 1 : c.w, c.h, c.icon,
+        () => tourRun(ix(p => p.ch === ch)));
+      if (all) tourIcon(t, 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z', 'am-tour-tcheck');
+      else if (mine.some(p => p.isNew)) el('span', 'am-tour-tnew', t).textContent = 'New';
     }
     const foot = el('div', 'am-tour-hfoot', home);
+    // "Don't show this again": no tiles after the page loads (Settings > Misc > Updates still opens them)
+    const hide = tourButton(foot, '', 'am-tour-link am-tour-check', () => {
+      const on = store.get(TOUR_HIDE_KEY, '') !== '1';
+      store.set(TOUR_HIDE_KEY, on ? '1' : '0');
+      showHide();
+    });
+    hide.setAttribute('role', 'checkbox');
+    const box = el('span', 'am-tour-box', hide);
+    box.append(svg('M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'));
+    el('span', null, hide).textContent = "Don't show this again";
+    const showHide = () => { const on = store.get(TOUR_HIDE_KEY, '') === '1'; hide.setAttribute('aria-checked', String(on)); hide.classList.toggle('am-on', on); };
+    showHide();
     tourButton(foot, 'Later', 'am-tour-link', () => endTour('later')).title = 'Remind me on the next page load';
-    tourButton(foot, 'Skip tour', 'am-tour-link', () => endTour('skip'));
+    tourButton(foot, 'Close', 'am-tour-link', () => endTour('skip'));
     if (!isMobile()) tourKeyHint(foot, [['← ↑ ↓ →', 'pick a tile'], ['Enter', 'open it']]);
     start.focus({ preventScroll: true });
   };
@@ -693,6 +794,7 @@
       return;
     }
     tour.found = false;
+    tour.gmSeen = false;
     if (s && s.zen) openZenPreview();
     else if (zenPreview) closeZen();
     if (s && s.gm) { tour.gm = true; tourGmOpen(typeof s.gm === 'string' ? s.gm : ''); }
@@ -703,7 +805,8 @@
     } else tourSheetClose();
     if (s && s.before) tour.undo = s.before();
 
-    const steps = tour.pages.filter(p => p.step);
+    if (s && s.id !== 'play') tourDoneAdd(s.id);
+    const run = (tour.run || []).filter(k => { const t = tour.pages[k].step; return t.id !== 'play' && (!t.when || t.when()); }), last = tour.run && tour.run.indexOf(i) === tour.run.length - 1;
     tag.replaceChildren();
     const c = s && TOUR_CHAPTERS[page.ch];
     if (c && c.icon) tourIcon(tag, c.icon, 'am-tour-tagicon');
@@ -711,29 +814,19 @@
     tag.style.setProperty('--c', c ? c.color : '#fa586a');
     neu.hidden = !page.isNew;
     neu.textContent = page.isNew ? 'New' : '';
-    count.textContent = s ? (steps.indexOf(page) + 1) + ' / ' + steps.length : '';
+    count.textContent = s && s.id !== 'play' ? (run.indexOf(i) + 1) + ' / ' + run.length : '';
     head.textContent = s ? s.title : page.title;
     body.textContent = s ? (typeof s.text === 'function' ? s.text() : s.text) : page.text;
     ctl.replaceChildren();
     if (s && s.controls) s.controls(ctl);
-    if (page.kind === 'end') {
-      tourButton(ctl, 'All tiles', 'am-set-soft', () => tourShow(0));
-      tourButton(ctl, "What's new", 'am-set-soft', () => { endTour('done'); openChangelog('all'); });
-    }
     tryRow.hidden = !(s && s.try);
     tryRow.classList.remove('am-done');
     main.classList.remove('am-tour-pulse');
     if (s && s.try) tryText.textContent = s.try.text;
 
     foot.replaceChildren();
-    let next;
-    if (page.kind === 'end') {
-      tourButton(foot, 'Back', 'am-tour-push', () => tourNext(-1));
-      next = tourButton(foot, 'Done', 'am-set-primary', () => endTour('done'));
-    } else {
-      tourButton(foot, 'Back', 'am-tour-push am-set-soft', () => tourNext(-1));
-      next = tourButton(foot, s && s.id === 'play' ? 'Skip' : 'Next', 'am-set-primary', () => tourNext(1));
-    }
+    tourButton(foot, 'Back', 'am-tour-push am-set-soft', () => tourNext(-1));
+    const next = tourButton(foot, s && s.id === 'play' ? 'Skip' : last ? 'Done' : 'Next', 'am-set-primary', () => tourNext(1));
     next.focus({ preventScroll: true });
     // the keys, until they have been used once (then never again)
     tourUi.keys.replaceChildren();
@@ -757,9 +850,7 @@
     const valid = tourValid();
     let steps = list || valid;
     if (!list && from !== undefined && cmpV(from, TOUR_FIRST) >= 0) steps = valid.filter(s => cmpV(s.since, from) > 0);
-    // what isn't offered here at all (a phone, the peek off) is left out; "play", the tape and the rest are asked again
-    // when they come up
-    const here = s => !s.when || s.id === 'tape' || s.when();
+    const here = tourHere;
     const play = valid.find(s => s.id === 'play');
     steps = steps.filter(s => s.id !== 'play' && here(s));
     if (!steps.length) return;
@@ -769,11 +860,10 @@
     if (play && firstBar >= 0) steps.splice(firstBar, 0, play);
     const pages = [{ kind: 'home' }];
     for (const s of steps) pages.push({ step: s, ch: s.ch, isNew: !tourFresh && cmpV(s.since, TOUR_FIRST) >= 0 });
-    pages.push({ kind: 'end', title: "You're all set", text: 'Run it again from Settings › Misc › Updates.' });
 
     const root = tourEl = el('div', 'am-tour am-tour-first', document.body);
     document.documentElement.classList.add('am-tour-on');
-    tour = { pages, i: 0, undo: null, sheet: null, found: false, back: document.activeElement, partial, tried: false, doneAt: 0 };
+    tour = { pages, i: 0, run: null, undo: null, sheet: null, found: false, back: document.activeElement, partial, tried: false, doneAt: 0 };
     const dim = el('div', 'am-tour-dim', root);
     const rings = el('div', 'am-tour-rings', root);
     const card = el('div', 'am-tour-card', root);
@@ -820,7 +910,7 @@
     }
     root.addEventListener('wheel', e => { e.stopPropagation(); if (!card.contains(e.target) && !home.contains(e.target)) e.preventDefault(); }, { passive: false });
     // every frame: the cut-out follows a scroll exactly (rings and cover); the card waits for it to settle
-    const loop = () => { if (!tourEl || tourEl !== root) return; tourPlace(); tourTimer = requestAnimationFrame(loop); };
+    const loop = () => { if (!tourEl || tourEl !== root) return; tourPlace(); tourGmWatch(); tourTimer = requestAnimationFrame(loop); };
     tourTimer = requestAnimationFrame(loop);
     card.style.visibility = 'hidden';                     // until it has a place
     tourShow(0);
@@ -996,11 +1086,33 @@
     .am-tour-start .am-tour-ticon { width: 64px; max-width: none; height: 64px; }
     .am-tour-start .am-tour-tlabel { font-size: clamp(28px, 3vw, 40px); font-weight: 800; }
     .am-tour-start .am-tour-tsub { font-size: 15px; }
-    .am-tour-tart { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .am-tour-start:has(.am-tour-tart)::before { content: ""; position: absolute; inset: 0; z-index: 0;
-      background: linear-gradient(to top, rgb(0 0 0 / .75), rgb(0 0 0 / .1) 60%, rgb(250 88 106 / .25)); }
-    .am-tour-start:has(.am-tour-tart) > :not(.am-tour-tart) { z-index: 1; }
-    .am-tour-hfoot { display: flex; align-items: center; gap: 8px; }
+    .am-tour-start.am-tour-hasart { background: linear-gradient(to top, rgb(0 0 0 / .75), rgb(0 0 0 / .1) 60%, rgb(250 88 106 / .25)),
+      var(--art) center / cover, #b5179e; }
+    .am-tour-hasart .am-tour-ticon, .am-tour-hasart .am-tour-tlabel, .am-tour-hasart .am-tour-tsub { filter: drop-shadow(0 1px 6px rgb(0 0 0 / .6)); }
+    .am-tour-home .am-tour-full { all: unset; cursor: pointer; display: flex; width: max-content; align-items: center; gap: 8px; margin-top: 14px;
+      padding: 8px 16px 8px 12px; border-radius: 999px; background: rgb(255 255 255 / .1); font-size: 15px; font-weight: 700; color: #fff;
+      transition: background .15s ease; }
+    .am-tour-home .am-tour-full:hover, .am-tour-home .am-tour-full:focus-visible { background: rgb(255 255 255 / .2); }
+    .am-tour-fullicon { width: 18px; height: 18px; fill: currentColor; }
+    .am-tour-fullsub { font-weight: 500; color: rgb(255 255 255 / .6); }
+    .am-tour-hfoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .am-tour-tcheck { position: absolute; right: 10px; top: 10px; width: 22px; height: 22px; padding: 3px; border-radius: 50%;
+      background: #fff; fill: #111; }
+    .am-tour-tdone .am-tour-tsub { opacity: .9; }
+    .am-tour-home .am-tour-hfoot .am-tour-check { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; margin-right: 8px; }
+    .am-tour-box { width: 16px; height: 16px; border-radius: 4px; box-sizing: border-box; border: 1.5px solid rgb(255 255 255 / .55);
+      display: grid; place-items: center; }
+    .am-tour-box svg { width: 13px; height: 13px; fill: #111; opacity: 0; }
+    .am-tour-check.am-on .am-tour-box { background: #fff; border-color: #fff; }
+    .am-tour-check.am-on .am-tour-box svg { opacity: 1; }
+    .am-tour-sethint { display: flex; align-items: center; gap: 2px; margin-left: auto; padding: 4px; border-radius: 999px; flex-shrink: 0;
+      background: rgb(250 88 106 / .16); font-size: 13px; color: rgb(255 255 255 / .9); white-space: nowrap; }
+    .am-tour-sethint + .am-set-x { margin-left: 0; }
+    .am-tour-sethint-t { padding: 0 8px 0 10px; }
+    .am-tour-sethint button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 999px; font-weight: 600; }
+    .am-tour-sethint .am-tour-sethint-go { background: #fa586a; color: #fff; }
+    .am-tour-sethint .am-tour-sethint-x { color: rgb(255 255 255 / .55); }
+    .am-tour-sethint button:hover, .am-tour-sethint button:focus-visible { filter: brightness(1.15); color: #fff; }
     .am-tour-hfoot .am-tour-hint { margin-left: auto; }
     .am-tour-hint { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: rgb(255 255 255 / .5); }
     .am-tour-hintitem { display: inline-flex; align-items: center; gap: 4px; }
@@ -1035,7 +1147,8 @@
         if (++tries < 300) tourWait = setTimeout(go, 2000);
         return;
       }
-      startTour(undefined, tourUnseen());
+      const news = tourUnseen();                            // new steps since it was closed: shown as "What's new"
+      startTour(undefined, news.length ? news : undefined);
     };
     tourWait = setTimeout(go, TOUR_WAIT_MS);
   };

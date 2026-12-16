@@ -262,11 +262,7 @@
 
     el('div', 'am-set-subhead', p).textContent = 'Spatial sound';
     const s = el('div', 'am-set-card', p);
-    const tRow = ui.toggle(s, 'Spatial sound', () => settings.spatialOn, v => { settings.spatialOn = v; save(); dim(); });
-    const lt = el('div', 'am-set-ltext');
-    tRow.prepend(lt);
-    lt.append(tRow.querySelector('.am-set-label'));
-    el('div', 'am-set-note', lt).textContent = 'A wider stereo sound with a little room around it. Best on headphones';
+    ui.toggle(s, 'Spatial sound', () => settings.spatialOn, v => { settings.spatialOn = v; save(); dim(); });
     const wRow = ui.range(s, 'Width', 0, 100, 5, '%', () => settings.spatialWidth, v => { settings.spatialWidth = v; save(); });
     const rRow = ui.range(s, 'Room', 0, 100, 5, '%', () => settings.spatialRoom, v => { settings.spatialRoom = v; save(); });
     const dim = () => { for (const r of [wRow, rRow]) r.classList.toggle('am-set-dim', !settings.spatialOn); };

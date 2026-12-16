@@ -3,8 +3,8 @@
 // Injected on https://music.youtube.com/* only.
 (() => {
   'use strict';
-  const VERSION = '1.99.0';
-  const VERSION_NAME = '2.0-pre';
+  const VERSION = '1.999.0';
+  const VERSION_NAME = '2.0-pre2';
 
   /* ---------- settings ---------- */
   const PLAYER_PAGE_BAR_SPACE = '88px';          // space the player page keeps free for the bar until it's measured (follows the bar size)
@@ -2163,7 +2163,7 @@
     { group: 'Bar & menus', sub: 'Transparency', key: 'menuBlur', label: 'Menu blur', min: 0, max: 80, step: 1, def: 40, unit: 'px',
       css: v => ['--am-menu-blur', v + 'px'], scope: '.am-menu, .am-search-glass' },
     { group: 'Bar & menus', sub: 'Glass', key: 'refract', type: 'toggle', label: 'Refraction', min: 0, max: 1, def: 0,
-      note: () => canRefract ? 'Bends the background at the edges of the bar' : 'Needs Chrome, Edge or Brave',
+      note: () => canRefract ? '' : 'Needs Chrome, Edge or Brave',
       disabled: () => !canRefract },
     { group: 'Bar & menus', sub: 'Glass', key: 'refractStrength', label: 'Refraction strength', min: 10, max: 200, step: 1, def: 90, unit: 'px',
       dep: 'refract' },
@@ -2173,27 +2173,22 @@
       css: v => ['--am-menu-size', v / 100], scope: '.am-menu' },
     { group: 'Bar & menus', sub: 'Size & position', key: 'barPos', type: 'choice', label: 'Position',
       options: [['Bottom', 0], ['Top', 1], ['Left', 2], ['Right', 3]],
-      min: 0, max: 3, def: 0, change: () => { placeBar(); hideBase(); },
-      note: () => "Top + Compact sits in YouTube Music's header, Left in its sidebar. Phones, and windows too short for Left / Right, use the bottom" },
+      min: 0, max: 3, def: 0, change: () => { placeBar(); hideBase(); } },
     { group: 'Bar & menus', sub: 'Size & position', key: 'barFloat', type: 'toggle', label: 'Floating', min: 0, max: 1, def: 1,
-      change: () => { placeBar(); hideBase(); },
-      note: () => "Off: the bar fills the width and sits on the edge of the window, like YouTube Music's own" },
+      change: () => { placeBar(); hideBase(); } },
     // bar-position.js: with the bar in YTM's expanded sidebar (Left + Compact)
     { group: 'Bar & menus', sub: 'Size & position', key: 'sideNoLine', type: 'toggle', label: 'Hide sidebar edge line', min: 0, max: 1, def: 1,
-      change: () => placeBar(), note: () => "Left + Compact, in the sidebar: no line down the sidebar's edge" },
+      change: () => placeBar() },
     { group: 'Bar & menus', sub: 'Size & position', key: 'sideFitList', type: 'toggle', label: 'Sidebar list ends above the bar', min: 0, max: 1, def: 1,
-      change: () => placeBar(), note: () => 'Left + Compact, in the sidebar: your library list scrolls in the space above the bar. Off: it runs behind the bar' },
-    { group: 'Bar & menus', sub: 'Size & position', key: 'easyTrack', type: 'toggle', label: 'Easy progress bar', min: 0, max: 1, def: 1,
-      note: () => 'Grows when you point at it, easier to drag' },
+      change: () => placeBar() },
+    { group: 'Bar & menus', sub: 'Size & position', key: 'easyTrack', type: 'toggle', label: 'Easy progress bar', min: 0, max: 1, def: 1 },
     // peek.js, autohide.js
-    { group: 'Bar & menus', sub: 'Behavior', key: 'peek', type: 'toggle', label: 'Up-next peek', min: 0, max: 1, def: 1,
-      note: () => 'Point at the next button to see the next song' },
-    { group: 'Bar & menus', sub: 'Behavior', key: 'autoHide', type: 'toggle', label: 'Auto-hide', min: 0, max: 1, def: 0,
-      note: () => 'The bar hides when you are not using it, and comes back when you point near it. Not on phones' },
+    { group: 'Bar & menus', sub: 'Behavior', key: 'peek', type: 'toggle', label: 'Up-next peek', min: 0, max: 1, def: 1 },
+    { group: 'Bar & menus', sub: 'Behavior', key: 'autoHide', type: 'toggle', label: 'Auto-hide', min: 0, max: 1, def: 0 },
     { group: 'Bar & menus', sub: 'Behavior', key: 'autoHideDelay', type: 'choice', label: 'Hide after',
       options: [['2 s', 2], ['4 s', 4], ['8 s', 8]], min: 2, max: 8, def: 4, dep: 'autoHide' },
     { group: 'Bar & menus', sub: 'Behavior', key: 'autoHideSong', type: 'toggle', label: 'Show on a new song', min: 0, max: 1, def: 1,
-      dep: 'autoHide', note: () => 'For a few seconds' },
+      dep: 'autoHide' },
     // every r1ytm animation (helpers.js: motionK, dur(), motionCss()); applySettings() applies them. Shown on the Look
     // page (themes.js), so no group here
     { key: 'anim', type: 'toggle', label: 'Animations', min: 0, max: 1, def: 1 },
@@ -2212,57 +2207,72 @@
     { key: 'aiListAis', min: 0, max: 1, def: 0, change: () => { aiScanAll(); aiLoadLists(); } },
     // visualiser.js: shown on the Look page (after Animations); its look changes at once (visRedo)
     { group: 'Look', sub: 'Visualiser', key: 'visualiser', type: 'toggle', label: 'Visualiser', min: 0, max: 1, def: 0,
-      change: () => { applySound(); syncVis(); }, note: () => 'The music as bars growing out of the player bar. Needs animations on' },
+      change: () => { applySound(); syncVis(); } },
     { group: 'Look', sub: 'Visualiser', key: 'visPlayerOnly', type: 'toggle', label: 'Only on the player page', min: 0, max: 1, def: 0,
-      dep: 'visualiser', change: () => syncVis(), note: () => 'Off: on every page' },
+      dep: 'visualiser', change: () => syncVis() },
     { group: 'Look', sub: 'Visualiser', key: 'visStyle', type: 'choice', label: 'Style',
       options: [['Bars', 0], ['Line', 1], ['Dots', 2], ['Matrix', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
     { group: 'Look', sub: 'Visualiser', key: 'visColor', type: 'choice', label: 'Color',
-      options: [['White', 0], ['Album', 1], ['Rainbow', 2], ['Pink', 3], ['Glass', 5], ['Custom', 4]], min: 0, max: 5, def: 0, dep: 'visualiser',
-      change: () => visRedo(), note: () => "Album: a color from the cover of the song playing. Glass: blurred like the bar, with the bar's opacity and blur" },
+      options: [['White', 0], ['Album', 1], ['Rainbow', 2], ['Gradient', 6], ['Custom', 4], ['Glass', 5]], min: 0, max: 6, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
     { group: 'Look', sub: 'Visualiser', key: 'visCustom', type: 'color', label: 'Custom color', min: 0, max: 0xffffff, def: 0x22e06b,
-      dep: 'visualiser', change: () => { if (settings.visColor !== 4) { settings.visColor = 4; saveSettings(); } },
-      note: () => 'Picking one switches Color to Custom' },
-    { group: 'Look', sub: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser',
-      note: () => 'Across a full-width bar. A shorter bar shows fewer, the same size' },
+      dep: () => !!settings.visualiser && settings.visColor === 4 },
+    // Gradient: 2 to 8 colors (visGradN), kept as visG0..visG7 (the 'colors' row shows the first visGradN of them)
+    { group: 'Look', sub: 'Visualiser', key: 'visGradN', type: 'colors', label: 'Gradient colors', min: 2, max: 8, def: 3,
+      keys: ['visG0', 'visG1', 'visG2', 'visG3', 'visG4', 'visG5', 'visG6', 'visG7'],
+      dep: () => !!settings.visualiser && settings.visColor === 6, change: () => visRedo() },
+    ...[0xfa2d48, 0xff9f0a, 0x5e5ce6, 0x30d158, 0x64d2ff, 0xbf5af2, 0xffd60a, 0xffffff].map((def, i) =>
+      ({ key: 'visG' + i, min: 0, max: 0xffffff, def })),
+    { group: 'Look', sub: 'Visualiser', key: 'visArtN', label: 'Album colors', min: 1, max: 5, step: 1, def: 3, unit: '',
+      dep: () => !!settings.visualiser && settings.visColor === 1, change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visGradDir', type: 'choice', label: 'Gradient direction',
+      options: [['Horizontal', 0], ['Vertical', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visFlowMode', type: 'choice', label: 'Flow',
+      options: [['Steady', 0], ['Wave', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visFlow', label: 'Flow speed', min: 0, max: 10, step: 0.5, def: 3, unit: '',
+      fmt: v => +v ? (+v).toFixed(1) : 'Still', dep: () => visGradOn() },
+    { group: 'Look', sub: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser' },
     // its most follows Count (lim): wider than a slot, the bars would overlap
     { group: 'Look', sub: 'Visualiser', key: 'visWidth', label: 'Width', min: 1, max: 40, step: 1, def: 10, unit: 'px',
-      lim: () => visWidthMax(), dep: () => !!settings.visualiser && settings.visStyle !== 1,
-      note: () => 'Bars and dots, and the size of the Matrix letters. Line has none' },
-    { group: 'Look', sub: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
-      change: () => visRedo(), note: () => 'Low notes in the middle, high notes out at both ends' },
-    { group: 'Look', sub: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
-      change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 50, unit: '%', dep: 'visualiser',
-      note: () => 'Low: the bars jump with every beat. High: they glide' },
-    { group: 'Look', sub: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 46, unit: 'px', dep: 'visualiser',
+      lim: () => visWidthMax(), dep: () => !!settings.visualiser && settings.visStyle !== 1 },
+    { group: 'Look', sub: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 80, unit: 'px', dep: 'visualiser',
       change: () => visRedo() },
     { group: 'Look', sub: 'Visualiser', key: 'visOpacity', label: 'Opacity', min: 15, max: 100, step: 5, def: 100, unit: '%',
-      dep: () => !!settings.visualiser && settings.visColor !== 5, note: () => "Glass uses the bar's own opacity and blur" },
+      dep: () => !!settings.visualiser && settings.visColor !== 5 },
+    { group: 'Look', sub: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visPin', type: 'toggle', label: 'Pin the ends', min: 0, max: 1, def: 1, dep: 'visualiser' },
+    { group: 'Look', sub: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 80, unit: '%', dep: 'visualiser' },
+    { group: 'Look', sub: 'Visualiser', key: 'visShape', type: 'choice', label: 'Shape',
+      options: [['None', 0], ['Monstercat', 1], ['Waves', 2]], min: 0, max: 2, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visPeaks', type: 'choice', label: 'Peaks',
+      options: [['Off', 0], ['Fall', 1], ['Fade', 2], ['Bounce', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
+    { group: 'Look', sub: 'Visualiser', key: 'visGravity', label: 'Peak gravity', min: 1, max: 10, step: 0.2, def: 3.8, unit: '',
+      fmt: v => (+v).toFixed(1), dep: () => !!settings.visualiser && (settings.visPeaks === 1 || settings.visPeaks === 3) },
+    { group: 'Look', sub: 'Visualiser', key: 'visFps', type: 'choice', label: 'Frame rate',
+      options: [['30', 30], ['60', 60], ['120', 120], ['Screen', 0]], min: 0, max: 120, def: 60, dep: 'visualiser' },
     // playback speed (syncSpeed below). Kept in % so the steps stay whole numbers; shown as 1.25×
     { group: 'Sound', sub: 'Speed', key: 'speed', label: 'Speed', min: 50, max: 200, step: 1, def: 100, unit: '%',
       fmt: v => fmtSpeed(v / 100) },
-    { group: 'Sound', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1,
-      note: () => 'Off: the pitch goes up and down with the speed (nightcore / slowed)' },
+    { group: 'Sound', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1 },
     // Misc, the last category of the panel (see LATE_GROUPS): YouTube Music's header, updates, experimental features.
     // Its cards show in this order (order of first appearance).
     { group: 'Misc', sub: 'Header', key: 'brand', type: 'toggle', label: 'R1ytm logo', min: 0, max: 1, def: 0,
-      change: () => syncBrand(), note: () => "R1ytm in place of “Music” in YouTube Music's logo, top left" },
+      change: () => syncBrand() },
     // changelog.js: the "What's new" popup after an update. An 'action' row is a button, it has no value of its own
-    { group: 'Misc', sub: 'Updates', key: 'whatsNew', type: 'toggle', label: "Show what's new after an update", min: 0, max: 1, def: 1,
-      note: () => 'A short list of the changes, once per new version' },
+    { group: 'Misc', sub: 'Updates', key: 'whatsNew', type: 'toggle', label: "Show what's new after an update", min: 0, max: 1, def: 1 },
     // tour.js: the feature tour, after an update and on request
-    { group: 'Misc', sub: 'Updates', key: 'tourAuto', type: 'toggle', label: 'Show the tour after updates', min: 0, max: 1, def: 1,
-      note: () => 'Points at what is new, on the page' },
+    { group: 'Misc', sub: 'Updates', key: 'tourAuto', type: 'toggle', label: 'Show the tour after updates', min: 0, max: 1, def: 1 },
     { group: 'Misc', sub: 'Updates', key: 'tourOpen', type: 'action', label: 'Take the tour', button: 'Start', min: 0, max: 0, def: 0,
-      run: () => startTour(), note: () => 'Everything r1ytm can do, step by step' },
+      run: () => startTour() },
     { group: 'Misc', sub: 'Updates', key: 'whatsNewOpen', type: 'action', label: "What's new", button: 'Open',
-      min: 0, max: 0, def: 0, run: () => openChangelog('all'), note: () => 'Every version so far' },
+      min: 0, max: 0, def: 0, run: () => openChangelog('all') },
     // title-links.js: the volume control (shown in Bar & menus, after Behavior)
-    { group: 'Bar & menus', sub: 'Volume', key: 'volPct', type: 'toggle', label: 'Show volume %', min: 0, max: 1, def: 0,
-      note: () => 'Next to the volume slider while it is open' },
-    { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0,
-      note: () => 'Scroll on the volume button: off, down turns it up; on, down turns it down' },
+    { group: 'Bar & menus', sub: 'Volume', key: 'volPct', type: 'toggle', label: 'Show volume %', min: 0, max: 1, def: 0 },
+    { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0 },
     // share.js: the format "Copy link" uses (the others are one click further in the menu)
     { group: 'Misc', sub: 'Sharing', key: 'copyFormat', type: 'choice', label: 'Copy link as',
       options: [['YouTube', 0], ['YT Music', 1], ['Short', 2], ['Koutube', 3], ['Markdown', 4]], min: 0, max: 4, def: 0,
@@ -2273,8 +2283,7 @@
       note: () => 'Answers “Listen on this device?” with Switch. If someone else really uses your account, this stops their music' },
     // backup.js: one file with every setting, to move them to another browser or device
     { group: 'Misc', sub: 'Backup', key: 'backupExport', type: 'action', label: 'Export settings', button: 'Export',
-      min: 0, max: 0, def: 0, run: (b, note) => exportSettings(note),
-      note: () => 'A file with every setting, the font and the background' },
+      min: 0, max: 0, def: 0, run: (b, note) => exportSettings(note) },
     { group: 'Misc', sub: 'Backup', key: 'backupImport', type: 'action', label: 'Import settings', button: 'Import',
       min: 0, max: 0, def: 0, run: (b, note) => importSettings(note),
       note: () => { const m = backupMsg; backupMsg = ''; return m || 'Replaces every setting with the ones in the file'; } },
@@ -2283,22 +2292,19 @@
     { group: 'Misc', sub: 'Your data', key: 'wipeAll', type: 'action', label: 'Remove all r1ytm data', button: 'Remove',
       min: 0, max: 0, def: 0, run: (b, note) => wipeAll(b, note),
       note: () => 'Every setting, preset, font, background, shortcut and AI mark on this browser. The page reloads' },
-    { group: 'Misc', sub: 'Experimental', key: 'vinyl', type: 'toggle', label: 'Vinyl', min: 0, max: 1, def: 0,
-      note: () => 'The art turns into a spinning record, centered on the left edge. Not in video mode or on phones' },
+    { group: 'Misc', sub: 'Experimental', key: 'vinyl', type: 'toggle', label: 'Vinyl', min: 0, max: 1, def: 0 },
     { group: 'Misc', sub: 'Experimental', key: 'vinylSpin', type: 'choice', label: 'Spin',
       options: [['Still', 0], ['Slow', 1], ['Medium', 2], ['33⅓ rpm', 3]], min: 0, max: 3, def: 1, dep: 'vinyl',
-      css: v => ['--am-vinyl-dur', VINYL_SPIN[v] + 's'], scope: '.am-vinyl',
-      note: () => 'Stops while the music is paused' },
-    { group: 'Misc', sub: 'Experimental', key: 'popPage', type: 'toggle', label: 'Player page pop', min: 0, max: 1, def: 0,
-      note: () => 'Left / right bar: the player page zooms out of the bar\'s art, and back into it' },
+      css: v => ['--am-vinyl-dur', VINYL_SPIN[v] + 's'], scope: '.am-vinyl' },
+    { group: 'Misc', sub: 'Experimental', key: 'popPage', type: 'toggle', label: 'Player page pop', min: 0, max: 1, def: 0 },
     // zen screen (zen.js reads these when zen opens); shown after Font / Background (see LATE_GROUPS).
     // A 'choice' is a row of segment buttons; its value is the number next to each label.
     { group: 'Zen', sub: 'Look', key: 'zenLayout', type: 'choice', label: 'Layout', options: [['Auto', 0], ['Wide', 1], ['4:3', 2]],
-      min: 0, max: 2, def: 0, note: () => 'Auto picks by the window shape' },
+      min: 0, max: 2, def: 0 },
     { group: 'Zen', sub: 'Look', key: 'zenBigFont', type: 'choice', label: 'Title font', options: [['Serif', 0], ['Sans', 1], ['Yours', 2]],
-      min: 0, max: 2, def: 0, note: () => 'Greeting, song title and artist. Yours: the font set under Font' },
+      min: 0, max: 2, def: 0 },
     { group: 'Zen', sub: 'Look', key: 'zenSmallFont', type: 'choice', label: 'Text font', options: [['Sans', 0], ['Serif', 1], ['Yours', 2]],
-      min: 0, max: 2, def: 0, note: () => 'Album, clock, lyrics and buttons' },
+      min: 0, max: 2, def: 0 },
     { group: 'Zen', sub: 'Show', key: 'zenGreeting', type: 'toggle', label: 'Greeting', min: 0, max: 1, def: 1 },
     { group: 'Zen', sub: 'Show', key: 'zenAlbum', type: 'toggle', label: 'Album', min: 0, max: 1, def: 1 },
     { group: 'Zen', sub: 'Show', key: 'zenArtist', type: 'toggle', label: 'Artist', min: 0, max: 1, def: 1 },
@@ -2308,16 +2314,14 @@
     { group: 'Zen', sub: 'Line endings', key: 'zenTitleEnd', type: 'choice', label: 'Title ends with', options: ZEN_ENDS, min: 0, max: 2, def: 0 },
     { group: 'Zen', sub: 'Line endings', key: 'zenAlbumEnd', type: 'choice', label: 'Album ends with', options: ZEN_ENDS, min: 0, max: 2, def: 0, dep: 'zenAlbum' },
     { group: 'Zen', sub: 'Line endings', key: 'zenDot', type: 'choice', label: 'Artist ends with', options: ZEN_ENDS, min: 0, max: 2, def: 1, dep: 'zenArtist' },
-    { group: 'Zen', sub: 'Show', key: 'zenClock', type: 'toggle', label: 'Clock', min: 0, max: 1, def: 1,
-      note: () => 'The time left, or the time in zen with no limit' },
+    { group: 'Zen', sub: 'Show', key: 'zenClock', type: 'toggle', label: 'Clock', min: 0, max: 1, def: 1 },
     { group: 'Zen', sub: 'Lyrics', key: 'zenLyrics', type: 'choice', label: 'Lyrics', options: [['Off', 0], ['1 line', 1], ['2 lines', 2]],
       min: 0, max: 2, def: 0,
-      note: () => hasBetterLyrics() ? 'From Better Lyrics. 2 lines: the next line under the current one' : 'Needs the Better Lyrics extension',
+      note: () => hasBetterLyrics() ? '' : 'Needs the Better Lyrics extension',
       disabled: () => !hasBetterLyrics() },
     { group: 'Zen', sub: 'Lyrics', key: 'zenLyricsPos', type: 'choice', label: 'Lyrics position', options: [['Bottom', 0], ['Under title', 1]],
-      min: 0, max: 1, def: 0, dep: 'zenLyrics', note: () => 'Above the buttons, or under the text at the top' },
-    { group: 'Zen', sub: 'Lyrics', key: 'zenLyricsSmooth', type: 'toggle', label: 'Smooth lyrics', min: 0, max: 1, def: 0, dep: 'zenLyrics',
-      note: () => 'Lines slide up and fade, instead of a hard cut' },
+      min: 0, max: 1, def: 0, dep: 'zenLyrics' },
+    { group: 'Zen', sub: 'Lyrics', key: 'zenLyricsSmooth', type: 'toggle', label: 'Smooth lyrics', min: 0, max: 1, def: 0, dep: 'zenLyrics' },
     // how this panel looks: categories on the side (1, Modern) or the original long list (0, Legacy). No group: it is
     // the switch in the panel's footer, not a row
     { key: 'setLayout', min: 0, max: 1, def: 1 },
@@ -2452,6 +2456,7 @@
     return out;
   };
   const settings = loadSettings();
+  if (settings.visColor === 3) settings.visColor = 0;      // Pink (before 2.0) is gone
   /* playback speed and pitch, on YTM's <video>. YTM can set the rate back to 1 (a new song, a new video element), so
      the sync loop calls this every tick and sets it again. At 1× it lets go after setting 1 once, so it doesn't fight
      anything else that changes the speed. The 3-dot button shows the speed while it is not 1×. */
@@ -2539,6 +2544,7 @@
     lg.append(ytLogo());
     const ht = el('div', 'am-set-htext', head);
     el('div', 'am-set-title', ht).textContent = 'r1ytm';
+    tourHint(head);                                    // tour.js: "finish the tour", until it is done
     const x = el('button', 'am-set-x', head);
     x.title = 'Close';
     x.append(svg(P_CLOSE));
@@ -2575,6 +2581,44 @@
           const cur = off ? s.options[0][1] : settings[s.key];
           btns.forEach(([b, v]) => { b.classList.toggle('am-on', cur === v); b.setAttribute('aria-pressed', String(cur === v)); });
           showDeps();
+        };
+        show();
+        ranges.push(show);
+        return;
+      }
+      if (s.type === 'colors') {                          // a list of colors: s.key is how many, s.keys hold them
+        const row = el('div', 'am-set-row am-set-inline', section);
+        if (s.dep) deps.push([row, s.dep]);
+        const lt = el('div', 'am-set-ltext', row);
+        el('div', 'am-set-label', lt).textContent = s.label;
+        if (s.note) el('div', 'am-set-note', lt).textContent = s.note();
+        const box = el('div', 'am-set-colors', row);
+        const hex = k => '#' + (settings[k] | 0).toString(16).padStart(6, '0');
+        const setN = n => {
+          settings[s.key] = Math.max(s.min, Math.min(s.max, n));
+          saveSettings(); show();
+          if (s.change) s.change();
+        };
+        let built = 0;
+        const show = () => {
+          showDeps();
+          if (built === settings[s.key]) return;            // only rebuilt when the number changes (not while one is picked)
+          built = settings[s.key];
+          box.textContent = '';
+          s.keys.slice(0, settings[s.key]).forEach((k, i) => {
+            const inp = el('input', 'am-set-color', box);
+            inp.type = 'color';
+            inp.value = hex(k);
+            inp.setAttribute('aria-label', s.label + ' ' + (i + 1));
+            inp.addEventListener('input', () => { settings[k] = parseInt(inp.value.slice(1), 16) || 0; saveSettings(); });
+          });
+          [['−', -1, 'Take the last color away'], ['+', 1, 'Add a color']].forEach(([t, d, title]) => {
+            const b = el('button', 'am-set-btn am-set-soft am-set-colbtn', box);
+            b.textContent = t;
+            b.title = title;
+            b.disabled = settings[s.key] + d < s.min || settings[s.key] + d > s.max;
+            b.addEventListener('click', () => setN(settings[s.key] + d));
+          });
         };
         show();
         ranges.push(show);
@@ -2931,6 +2975,7 @@
     .am-set-card { border-radius: 14px; background: rgb(255 255 255 / .06); padding: 4px 14px; }
     .am-set-row { display: block; padding: 11px 0; cursor: default; }
     .am-set-row + .am-set-row { border-top: 1px solid rgb(255 255 255 / .07); }
+    .am-set-row > .am-set-label + .am-set-seg { margin-top: 10px; }        /* a label over its choices (AI songs filter) */
     .am-set-rowtop { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 9px; }
     .am-set-label { font-size: 13.5px; }
     .am-set-val { font-size: 12.5px; color: rgb(255 255 255 / .55); font-variant-numeric: tabular-nums; }
@@ -2970,6 +3015,9 @@
     .am-set-footlay { display: flex; align-items: center; gap: 8px; margin-left: auto; }
     .am-set-footlay > .am-set-note { margin: 0; }
     .am-set-seg { flex-shrink: 0; }
+    .am-set-colors { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 60%; }
+    .am-set-colbtn { min-width: 30px; padding: 0 8px; }
+    .am-set-colors .am-set-color { width: 32px; }
     .am-set-segbtn:disabled { cursor: default; }
     .am-set-segbtn { min-width: 1.1em; text-align: center; }
     .am-set-segbtn:disabled:hover { color: rgb(255 255 255 / .7); }
@@ -3279,11 +3327,7 @@
 
     el('div', 'am-set-subhead', p).textContent = 'Spatial sound';
     const s = el('div', 'am-set-card', p);
-    const tRow = ui.toggle(s, 'Spatial sound', () => settings.spatialOn, v => { settings.spatialOn = v; save(); dim(); });
-    const lt = el('div', 'am-set-ltext');
-    tRow.prepend(lt);
-    lt.append(tRow.querySelector('.am-set-label'));
-    el('div', 'am-set-note', lt).textContent = 'A wider stereo sound with a little room around it. Best on headphones';
+    ui.toggle(s, 'Spatial sound', () => settings.spatialOn, v => { settings.spatialOn = v; save(); dim(); });
     const wRow = ui.range(s, 'Width', 0, 100, 5, '%', () => settings.spatialWidth, v => { settings.spatialWidth = v; save(); });
     const rRow = ui.range(s, 'Room', 0, 100, 5, '%', () => settings.spatialRoom, v => { settings.spatialRoom = v; save(); });
     const dim = () => { for (const r of [wRow, rRow]) r.classList.toggle('am-set-dim', !settings.spatialOn); };
@@ -3318,11 +3362,11 @@
   // One canvas just behind the bar's edge that faces the page: up from a bar at the bottom or from a card in the sidebar,
   // down from a bar at the top, sideways from a rail. It draws only while there is something to show: a playing song,
   // the bar visible, the tab in front, animations on.
-  // Its look is on the Look page (settings-panel.js: visStyle, visColor, visBars, visWidth, visMirror, visGlow, visSmooth,
-  // visHeight, visOpacity, visCustom). Everything is drawn as if the bars grew up from a bar at the bottom; a transform turns that
+  // Its look is on the Look page (settings-panel.js: visStyle, visColor, visCustom, visGradN, visG0-7, visArtN, visGradDir,
+  // visFlow, visBars, visWidth, visMirror, visGlow, visSmooth, visShape, visPeaks, visGravity, visFps, visPin,
+  // visHeight, visOpacity). Everything is drawn as if the bars grew up from a bar at the bottom; a transform turns that
   // to the real side.
-  const VIS_MAX = 400, VIS_INSET = 18, VIS_LOW_HZ = 40, VIS_HIGH_HZ = 14000, VIS_FRAME_MS = 15;
-  const VIS_COLORS = ['#ffffff', null, null, '#fa586a'];                  // Album, Rainbow and Custom are worked out
+  const VIS_MAX = 400, VIS_INSET = 18;
   // Matrix: half-width katakana, digits and a few signs, as in the film
   const VIS_GLYPHS = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789Z:.=*+-<>¦';
   let visGrid = null;                                                      // the glyph in each cell, changing a few at a time
@@ -3331,26 +3375,100 @@
   // canvas draws only their light rims on top. Matrix has no shapes to cut: its glyphs stay plain
   const visGlass = el('div', 'am-vis-glass');
   const visLevels = new Float32Array(VIS_MAX);
-  let visRaf = 0, visAt = 0, visData = null, visEdges = null, visEdgesFor = '', visBox = null, visFrames = 0;
-  let visArtSrc = '', visArt = null;                                       // the cover's color: 'rgb(...)', or null
+  // Motion, from cava (github.com/karlstav/cava, cavacore.c): bands spaced by pitch, 50 Hz - 10 kHz; each band the
+  //  average magnitude times its top frequency^0.85; then gravity falloff (out = peak * (1 - fall^2 * g), fall += 0.028
+  //  a frame, g = (66 / fps)^2.5 * 2 / noise reduction), the integral (out = mem * nr / (66 / fps)^0.1 + out) and auto
+  //  sensitivity (x (1 - 0.02 * 66 / fps) on overshoot, x (1 + 0.001 * 66 / fps) else, x 1.1 more until the first).
+  //  cava's constants are taken at 60 fps, and each step is scaled to the frame's real length (f), so it moves the same
+  //  at 30, 60 or 240 frames a second.
+  // Shape (visShape, from cava's monstercat_filter): 1 Monstercat, each bar lifts the ones beside it to at least its
+  //  height / 1.5^distance; 2 Waves, each bar / 1.25, then lifts the ones beside it to its height - distance^2 (px).
+  // Peaks (visPeaks, from audioMotion-analyzer): held 500 ms, then 1 Fall (free fall, gravity visGravity thousand
+  //  px/s^2 on a 1080 px analyser, so scaled to the visualiser's height) or 2 Fade (gone over 750 ms). Worked out from
+  //  the time since the last frame, so they move the same at any frame rate. 3 Bounce (r1ytm's): the peak is a ball
+  //  thrown up by its bar, falling with the same gravity and bouncing off the bar.
+  const visOut = new Float32Array(VIS_MAX), visHold = new Float32Array(VIS_MAX), visPk = new Float32Array(VIS_MAX);
+  const visPkV = new Float32Array(VIS_MAX), visPkA = new Float32Array(VIS_MAX), visPrevO = new Float32Array(VIS_MAX), visEq = new Float32Array(VIS_MAX);
+  const cava = { peak: new Float32Array(VIS_MAX), fall: new Float32Array(VIS_MAX), mem: new Float32Array(VIS_MAX),
+    prev: new Float32Array(VIS_MAX), sens: 1, init: true };
+  const VIS_LO = 50, VIS_HI = 10000, VIS_FFT = 4096;                      // cava's cut-offs; 4096 for the bass
+  let visF = null, visCtx = null;
+  let visRaf = 0, visAt = 0, visLast = 0, visEdges = null, visEdgesFor = '', visBox = null, visBoxAt = 0;
+  let visArtSrc = '', visArt = null;                                       // the cover's main colors, most first: [[r, g, b]], or null
+  // gradients (Rainbow, Gradient, Album with more than one color): the colors go round a loop; visPhase is how far
+  // the flow has moved them (0-1). A still one is made once and kept (visGradKey)
+  let visPhase = 0, visGradKey = '', visGradFill = null;
+  // Flow: Wave (visFlowMode 1): a sudden jump of a bar sends a ripple of color out from where it is (along the bar), or
+  // up from the base (Vertical). Cheap: nothing is drawn for it; the ripples only move the gradient's color stops,
+  // which a moving gradient makes again each frame anyway. At most VIS_WAVES at a time (the oldest gives way), each
+  // a place (0-1 along the gradient), an age (s) and a strength (part of the loop the colors move by)
+  const VIS_WAVES = 8, visWx = new Float32Array(VIS_WAVES), visWt = new Float32Array(VIS_WAVES).fill(9), visWa = new Float32Array(VIS_WAVES);
+  const visWPrev = new Float32Array(VIS_MAX);
+  let visWNext = 0, visWGap = 0;
+  const VIS_W_SPEED = 0.7, VIS_W_LIFE = 0.9, VIS_W_WIDTH = 0.07;   // part of the length a second, s, part of the length
+  const visWaving = () => settings.visFlowMode === 1 && visWt.some(t => t < VIS_W_LIFE * 4);
+  // how far the ripples move the colors at x (0-1 along the gradient)
+  const visWaveAt = x => {
+    let o = 0;
+    for (let w = 0; w < VIS_WAVES; w++) {
+      const t = visWt[w];
+      if (t >= VIS_W_LIFE * 4) continue;
+      const d = (Math.abs(x - visWx[w]) - t * VIS_W_SPEED) / VIS_W_WIDTH;
+      if (d > -3 && d < 3) o += visWa[w] * Math.exp(-d * d - t / VIS_W_LIFE);
+    }
+    return o;
+  };
+  const visGradOn = () => !!settings.visualiser &&
+    (settings.visColor === 2 || settings.visColor === 6 || (settings.visColor === 1 && settings.visArtN > 1));
+  const visHex = n => [n >> 16 & 255, n >> 8 & 255, n & 255];
+  // the gradient's colors ('rainbow', or [[r, g, b]]), or null for one plain color
+  const visPalette = () => {
+    const c = settings.visColor;
+    if (c === 2) return 'rainbow';
+    if (c === 6) return Array.from({ length: settings.visGradN || 3 }, (_, i) => visHex(settings['visG' + i] | 0));
+    if (c === 1 && visArt && settings.visArtN > 1) return visArt.slice(0, settings.visArtN);
+    return null;
+  };
+  // the color at t around the loop (it goes back to the first color, so a moving gradient has no seam)
+  const visMix = (pal, t) => {
+    t -= Math.floor(t);
+    if (pal === 'rainbow') return `hsl(${(t * 360).toFixed(1)} 90% 65%)`;
+    const x = t * pal.length, i = Math.floor(x) % pal.length, a = pal[i], b = pal[(i + 1) % pal.length], u = x - Math.floor(x);
+    return `rgb(${a[0] + (b[0] - a[0]) * u | 0} ${a[1] + (b[1] - a[1]) * u | 0} ${a[2] + (b[2] - a[2]) * u | 0})`;
+  };
+  // how much of the loop shows across the bars: a still gradient runs first color to last (no way back), a moving one
+  // the whole loop
+  const visSpan = pal => +settings.visFlow || settings.visFlowMode === 1 ? 1 : pal === 'rainbow' ? 300 / 360 : (pal.length - 1) / pal.length;
+  // the fill from p0 (t = 0) to p1, in the space g draws in now; mirror: from the middle out to both ends
+  const visGrad = (g, pal, p0, p1, mirror) => {
+    const wave = visWaving(), gr = g.createLinearGradient(p0[0], p0[1], p1[0], p1[1]), span = visSpan(pal), S = wave ? 48 : 32;
+    for (let s = 0; s <= S; s++) {
+      const x = s / S;
+      gr.addColorStop(x, visMix(pal, (mirror ? Math.abs(x - 0.5) * 2 : x) * span - visPhase - (wave ? visWaveAt(x) : 0)));
+    }
+    return gr;
+  };
 
   const visStop = () => {
     if (visRaf) cancelAnimationFrame(visRaf);
     visRaf = 0;
     visLevels.fill(0);
     visBox = null;
+    visLast = 0;
+    visGradKey = '';
     visCanvas.remove();
     visGlass.remove();
     visGlass.amPath = '';
   };
   // a look setting changed: placed and measured again on the next frame
-  const visRedo = () => { visBox = null; visEdgesFor = ''; visLevels.fill(0); syncVis(); };
+  const visRedo = () => { visBox = null; visEdgesFor = ''; visGradKey = ''; visLevels.fill(0); visPk.fill(0); visPkV.fill(0); visPrevO.fill(0); visWPrev.fill(0); visWt.fill(9); cava.mem.fill(0); cava.peak.fill(0); syncVis(); };
   const visShowable = () => !!settings.visualiser && !soundBroken && !reduceMotion.matches && !zenEl && !document.hidden &&
     (!settings.visPlayerOnly || document.documentElement.classList.contains('am-player-open')) &&
     !['am-hidden', 'am-autohid', 'am-idle'].some(c => bar.classList.contains(c));
-  // Count is how many fit across a bar as wide as the window: one slot's size, the same on every bar. A shorter bar
-  // (Compact, a rail) shows fewer, not thinner
-  const visSlot = () => Math.max(2, (innerWidth - 2 * VIS_INSET) / Math.max(4, settings.visBars || 64));
+  // Count is how many fit across a bar as wide as the screen: one slot's size, the same on every bar and in any window.
+  // A shorter bar (Compact, a rail, a smaller window) shows fewer, not thinner. The screen, not the window: with the
+  // window, resizing it changed the size of the bars and the top of Width
+  const visSlot = () => Math.max(2, (Math.max(screen.width || 0, 320) - 2 * VIS_INSET) / Math.max(4, settings.visBars || 64));
   const visCount = len => Math.max(4, Math.min(VIS_MAX, Math.round(len / visSlot())));
   // the most Width can be at this Count: a whole slot (the bars touch)
   const visWidthMax = () => Math.max(2, Math.min(40, Math.floor(visSlot())));
@@ -3358,15 +3476,16 @@
   const visBands = n => settings.visMirror ? Math.ceil(n / 2) : n;
 
   // which FFT bins each band covers: spaced by pitch, not by frequency
-  const visBins = (n, rate, size) => {
+  const visBins = (n, rate, size, lo = VIS_LO, hi = VIS_HI) => {
     const out = [];
-    for (let i = 0; i <= n; i++) out.push(Math.round(VIS_LOW_HZ * Math.pow(VIS_HIGH_HZ / VIS_LOW_HZ, i / n) / rate * size));
+    for (let i = 0; i <= n; i++) out.push(Math.round(lo * Math.pow(hi / lo, i / n) / rate * size));
     for (let i = 1; i <= n; i++) out[i] = Math.max(out[i], out[i - 1] + 1);     // at least one bin each
     return out;
   };
 
-  // the cover's main color, for Color: Album. Read from a small copy of the art (the art hosts allow it); the most
-  // colorful pixels count most, then it is made light enough to see on a dark page
+  // the cover's main colors, for Color: Album. Read from a small copy of the art (the art hosts allow it): its pixels
+  // in 12 hue groups and one of grays, the most colorful counting most; the biggest groups, each made light enough to
+  // see on a dark page. Only when the cover changes
   const visArtColor = () => {
     const src = !bar.classList.contains('am-idle') && art.src;
     if (!src || src === visArtSrc) return;
@@ -3377,19 +3496,27 @@
       if (visArtSrc !== src) return;
       try {
         const c = document.createElement('canvas');
-        c.width = c.height = 24;
+        c.width = c.height = 32;
         const g = c.getContext('2d', { willReadFrequently: true });
-        g.drawImage(img, 0, 0, 24, 24);
-        const d = g.getImageData(0, 0, 24, 24).data;
-        let r = 0, gr = 0, b = 0, w = 0;
+        g.drawImage(img, 0, 0, 32, 32);
+        const d = g.getImageData(0, 0, 32, 32).data;
+        const bk = Array.from({ length: 13 }, () => [0, 0, 0, 0]);
         for (let i = 0; i < d.length; i += 4) {
-          const s = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
-          const k = s * s + 1;
-          r += d[i] * k; gr += d[i + 1] * k; b += d[i + 2] * k; w += k;
+          const r = d[i], gr = d[i + 1], b = d[i + 2], mx = Math.max(r, gr, b), s = mx - Math.min(r, gr, b);
+          let h = 12;
+          if (s > 28) {
+            h = mx === r ? (gr - b) / s : mx === gr ? 2 + (b - r) / s : 4 + (r - gr) / s;
+            h = Math.floor(((h + 6) % 6) * 2) % 12;
+          }
+          const k = s * s + 1, o = bk[h];
+          o[0] += r * k; o[1] += gr * k; o[2] += b * k; o[3] += k;
         }
-        r /= w; gr /= w; b /= w;
-        const lift = 220 / Math.max(1, r, gr, b);
-        visArt = `rgb(${Math.min(255, r * lift) | 0}, ${Math.min(255, gr * lift) | 0}, ${Math.min(255, b * lift) | 0})`;
+        const total = bk.reduce((a, o) => a + o[3], 0);
+        visArt = bk.filter(o => o[3] > total * 0.04).sort((a, b) => b[3] - a[3]).map(o => {
+          const rgb = o.slice(0, 3).map(x => x / o[3]), lift = 220 / Math.max(1, ...rgb);
+          return rgb.map(x => Math.min(255, x * lift) | 0);
+        });
+        visGradKey = '';
       } catch { visArt = null; }
     };
     img.onerror = () => { if (visArtSrc === src) visArt = null; };
@@ -3407,7 +3534,7 @@
     if (!r.width || !r.height) return null;
     const upright = r.height > r.width * 1.5;                             // the rail
     const dir = upright ? (posNow === 'right' ? 'left' : 'right') : posNow === 'top' ? 'down' : 'up';
-    const depth = Math.round((settings.visHeight || 46) * (parseFloat(getComputedStyle(bar).getPropertyValue('--am-size')) || 1));
+    const depth = Math.round((settings.visHeight || 80) * (parseFloat(getComputedStyle(bar).getPropertyValue('--am-size')) || 1));
     const len = Math.max(0, Math.round((upright ? r.height : r.width) - 2 * VIS_INSET));
     const w = upright ? depth : len, h = upright ? len : depth;
     const left = upright ? (dir === 'right' ? r.right : r.left - depth) : r.left + VIS_INSET;
@@ -3434,32 +3561,128 @@
     visRaf = 0;
     if (!visShowable() || !nodes || !soundSrc) { visStop(); return; }
     visRaf = requestAnimationFrame(visFrame);
-    if (now - visAt < VIS_FRAME_MS) return;                               // about 60 a second on any screen
-    visAt = now;
+    // Frame rate (visFps): 30 or 60 a second, or 0 = every frame the screen shows. The next frame is due one interval
+    // after the last was due (not after it was drawn), so on a 144 Hz screen 60 stays 60 on average
+    const iv = settings.visFps ? 1000 / settings.visFps : 0;
+    if (iv && now - visAt < iv - 1.5) return;
+    visAt = iv ? Math.max(visAt + iv, now - iv) : now;
+    // the time since the last frame drawn, in 60ths of a second: the motion below is the same at any frame rate
+    const f = Math.min(6, Math.max(0.05, (now - (visLast || now - 1000 / 60)) / (1000 / 60)));
+    visLast = now;
     if (!visCanvas.isConnected) document.body.append(visCanvas);
-    if (!visBox || visFrames++ % 8 === 0) { visBox = visPlace(); if (settings.visColor === 1) visArtColor(); }
+    // placed and measured again 6 times a second (not every frame: at 240 a second that would be costly)
+    if (!visBox || now - visBoxAt > 160) { visBoxAt = now; visBox = visPlace(); if (settings.visColor === 1) visArtColor(); }
     if (!visBox || !visBox.len) return;
     const an = nodes.vis, n = visCount(visBox.len), bands = visBands(n);
-    if (!visData || visData.length !== an.frequencyBinCount) visData = new Uint8Array(an.frequencyBinCount);
-    if (visEdgesFor !== bands + '/' + an.fftSize) { visEdgesFor = bands + '/' + an.fftSize; visEdges = visBins(bands, actx.sampleRate, an.fftSize); }
+    if (an.fftSize !== VIS_FFT) an.fftSize = VIS_FFT;
+    if (an.smoothingTimeConstant !== 0) an.smoothingTimeConstant = 0;  // cava smooths by itself
+    const rate = actx.sampleRate, size = an.fftSize, bins = an.frequencyBinCount;
+    if (!visF || visF.length !== bins) visF = new Float32Array(bins);
+    const key = bands + '/' + size + '/' + rate;
+    if (visEdgesFor !== key) {
+      visEdgesFor = key;
+      visEdges = visBins(bands, rate, size);
+      for (let i = 0; i < bands; i++) visEq[i] = Math.pow(visEdges[i + 1] * rate / size, 0.85);    // cava's eq
+    }
     const v = video(), playing = !!v && !v.paused;
-    if (playing) an.getByteFrequencyData(visData);
-    // the sound reaches us at the player's volume: made up for, so quiet listening still moves the bars
-    const boost = playing && v.volume > 0 ? Math.min(2.5, Math.pow(1 / v.volume, 0.25)) : 1;
-    // Smoothing (0-100): how much each frame keeps of the last. 0: the bars follow every hit; 100: they glide
-    const sm = Math.max(0, Math.min(100, settings.visSmooth ?? 50)) / 100;
-    if (Math.abs(an.smoothingTimeConstant - (0.3 + 0.6 * sm)) > 0.001) an.smoothingTimeConstant = 0.3 + 0.6 * sm;
-    const fall = 0.62 + 0.34 * sm, rise = 1 - 0.75 * sm;
+    if (playing) an.getFloatFrequencyData(visF); else visF.fill(-200);
+    const nr = Math.max(0, Math.min(100, settings.visSmooth ?? 80)) / 100;    // Smoothing: cava's noise reduction
     let any = false;
+    // cava's steps for one 60th of a second, scaled to this frame (f): gravity by the time fallen, the integral kept
+    // by keep^f with the input scaled so the level it settles at is the same, auto sensitivity per 60th
+    const fm = 66 / 60, grav = Math.pow(fm, 2.5) * 2 / Math.max(0.01, nr), a60 = nr / Math.pow(fm, 0.1);
+    const keep = Math.pow(a60, f), gain = a60 < 1 ? (1 - keep) / (1 - a60) : f;
+    let over = false, silent = true;
     for (let i = 0; i < bands; i++) {
-      let peak = 0;
-      if (playing) for (let b = visEdges[i]; b < visEdges[i + 1] && b < visData.length; b++) peak = Math.max(peak, visData[b]);
-      const want = Math.min(1, Math.pow(peak / 255, 1.6) * boost * (1 + i / bands * 0.35));    // highs carry less energy
-      visLevels[i] = want > visLevels[i] ? visLevels[i] + (want - visLevels[i]) * rise : visLevels[i] * fall;    // up fast, down slowly
-      if (visLevels[i] > 0.01) any = true;
+      const b0 = visEdges[i], b1 = Math.max(b0, Math.min(bins - 1, visEdges[i + 1] - 1));
+      let sum = 0;
+      for (let b = b0; b <= b1; b++) { const x = visF[b]; if (x > -200) sum += Math.exp(x * 0.1151292546); }    // dB to magnitude
+      let out = sum / (b1 - b0 + 1) * visEq[i];
+      if (out > 1e-7) silent = false;
+      out *= cava.sens;
+      if (out < cava.prev[i] && nr > 0.1) {                               // gravity
+        out = cava.peak[i] * (1 - cava.fall[i] * cava.fall[i] * grav);
+        if (out < 0) out = 0;
+        cava.fall[i] += 0.028 * f;
+      } else { cava.peak[i] = out; cava.fall[i] = 0; }
+      cava.prev[i] = out;
+      out = cava.mem[i] * keep + out * gain;                              // integral
+      cava.mem[i] = out;
+      if (out > 1) { over = true; out = 1; }
+      visLevels[i] = out;
+      if (out > 0.01) any = true;
+    }
+    if (over) { cava.sens *= Math.pow(1 - 0.02 * fm, f); cava.init = false; }    // auto sensitivity
+    else if (!silent) { cava.sens *= Math.pow(1 + 0.001 * fm, f); if (cava.init) cava.sens *= Math.pow(1 + 0.1 * fm, f); }
+    // Shape: cava's monstercat filter or its waves, on a copy (the smoothing keeps its own values)
+    const dpx = visBox.depth, shape = settings.visShape | 0;
+    for (let i = 0; i < bands; i++) visOut[i] = visLevels[i] * dpx;
+    if (shape === 2) {
+      for (let z = 0; z < bands; z++) {
+        visOut[z] /= 1.25;
+        // each lift is d^2 px less: past sqrt(height) it is nothing, so it stops there
+        const top = visOut[z], reach = Math.min(bands, Math.ceil(Math.sqrt(Math.max(0, top))));
+        for (let d = 1; d < reach; d++) {
+          const h = top - d * d;
+          if (z - d >= 0 && visOut[z - d] < h) visOut[z - d] = h;
+          if (z + d < bands && visOut[z + d] < h) visOut[z + d] = h;
+        }
+      }
+    } else if (shape === 1) {
+      for (let z = 0; z < bands; z++) {
+        let p = 1;
+        for (let d = 1; d < bands; d++) {
+          p *= 1.5;
+          const h = visOut[z] / p;
+          if (h < 0.3) break;                                            // too small to see: the rest are smaller
+          if (z - d >= 0 && visOut[z - d] < h) visOut[z - d] = h;
+          if (z + d < bands && visOut[z + d] < h) visOut[z + d] = h;
+        }
+      }
+    }
+    for (let i = 0; i < bands; i++) visOut[i] = Math.min(1, visOut[i] / dpx);
+    // Peaks: audioMotion's hold, then free fall or fade
+    const peaks = settings.visPeaks | 0, dt = f / 60;
+    if (peaks === 3) {
+      // Bounce: each peak is a ball on its bar. A rising bar carries it up; when the bar slows, the ball flies on above
+      // it, falls with gravity and bounces off the bar, a little less each time (visPkV: its speed up, heights/s).
+      // The speed it takes from the bar is eased toward vMax: the biggest throw goes up to 0.35 of the height higher,
+      // less near the top, so it stays inside
+      const gH = (settings.visGravity || 3.8) * 1000 / 1080;
+      for (let i = 0; i < bands; i++) {
+        const o = visOut[i], bv = (o - visPrevO[i]) / Math.max(0.001, dt);
+        const vMax = Math.sqrt(2 * gH * Math.max(0.04, Math.min(0.35, (1 - o) * 0.85)));
+        visPrevO[i] = o;
+        visPkV[i] -= gH * dt;
+        visPk[i] += visPkV[i] * dt;
+        if (visPk[i] > 1) { visPk[i] = 1; if (visPkV[i] > 0) visPkV[i] = 0; }
+        if (visPk[i] <= o) {                                               // on the bar
+          const hit = -visPkV[i];                                         // how fast it came down onto it
+          visPk[i] = o;
+          // pushed by the bar: it keeps the speed it has (gravity takes it away), the bar can only add to it
+          const push = bv > 0 ? vMax * (1 - Math.exp(-bv / vMax)) : 0;
+          visPkV[i] = Math.max(hit > 0.25 ? hit * 0.45 : 0, Math.min(vMax, Math.max(-hit, push)));    // or a bounce
+        }
+        visPkA[i] = 1;
+        if (visPk[i] > 0.01) any = true;
+      }
+    } else if (peaks) {
+      const gH = (settings.visGravity || 3.8) * 1000 / 1080;            // heights per second squared
+      for (let i = 0; i < bands; i++) {
+        if (visPk[i] > 0 && visPkA[i] > 0) {
+          visHold[i] -= dt * 1000;
+          if (visHold[i] < 0) {
+            if (peaks === 2) visPkA[i] = Math.max(0, 1 + visHold[i] / 750);
+            else { visPkV[i] += gH * dt; visPk[i] -= visPkV[i] * dt; }
+            if (visPkA[i] <= 0 || visPk[i] <= 0) visPk[i] = 0;
+          }
+        }
+        if (visOut[i] >= visPk[i]) { visPk[i] = visOut[i]; visHold[i] = 500; visPkV[i] = 0; visPkA[i] = 1; }
+        if (visPk[i] > 0.01) any = true;
+      }
     }
     const { len, depth, k } = visBox;
-    const g = visCanvas.getContext('2d');
+    const g = visCtx || (visCtx = visCanvas.getContext('2d'));
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, visCanvas.width, visCanvas.height);
     if (!any && !playing) { visStop(); return; }                          // paused and fallen: nothing left to draw
@@ -3467,12 +3690,63 @@
 
     // the level of each slot along the bar: low to high, or from the middle out
     const half = (n - 1) / 2;
-    const level = j => visLevels[settings.visMirror ? Math.min(bands - 1, Math.round(Math.abs(j - half) / half * (bands - 1))) : j];
-    let color = VIS_COLORS[settings.visColor] || (settings.visColor === 1 ? visArt : null) ||
-      (settings.visColor === 4 ? '#' + (settings.visCustom | 0).toString(16).padStart(6, '0') : null) || '#ffffff';
-    if (settings.visColor === 2) {
-      color = g.createLinearGradient(0, 0, len, 0);
-      for (let s = 0; s <= 6; s++) color.addColorStop(s / 6, `hsl(${(settings.visMirror ? Math.abs(s - 3) / 3 : s / 6) * 300} 90% 65%)`);
+    const bandOf = j => settings.visMirror ? Math.min(bands - 1, Math.round(Math.abs(j - half) / half * (bands - 1))) : j;
+    // Pin the ends (visPin): the outer bars eased down to the base (smoothstep over 5% of them, at least 2), so no end
+    // stands tall at the edge; Line also starts and ends on the base
+    const pinW = Math.max(2, n * 0.05);
+    const pin = j => {
+      if (!settings.visPin) return 1;
+      const e = Math.min(1, (Math.min(j, n - 1 - j) + 0.5) / pinW);
+      return e * e * (3 - 2 * e);
+    };
+    const level = j => visOut[bandOf(j)] * pin(j);
+    // the peak marks, drawn last: a short line over each bar (a dot for Dots, a glyph's place for Matrix)
+    const drawPeaks = (shapeAt) => {
+      if (!peaks) return;
+      const a0 = g.globalAlpha;
+      g.shadowBlur = 0;
+      for (let j = 0; j < n; j++) {
+        const b = bandOf(j), pk = visPk[b] * pin(j);
+        if (pk <= 0.01) continue;
+        g.globalAlpha = a0 * (peaks === 2 ? visPkA[b] : 1);
+        shapeAt(j, pk);
+      }
+      g.globalAlpha = a0;
+    };
+    const pal = visPalette(), flow = +settings.visFlow || 0, vert = settings.visGradDir === 1;
+    if (pal && flow) visPhase = (visPhase + flow * 0.04 * dt) % 1;      // Flow speed 1: once round in 25 s
+    const gEnds = vert ? [[0, depth], [0, 0]] : [[0, 0], [len, 0]], gMirror = !vert && !!settings.visMirror;
+    if (pal && settings.visFlowMode === 1) {
+      // Wave: the ripples age; a new one from the bar that jumped the most this frame, if it jumped fast enough (in
+      // heights a second, so the same at any frame rate) and the last one is at least 90 ms old
+      for (let w = 0; w < VIS_WAVES; w++) if (visWt[w] < 9) visWt[w] += dt;
+      visWGap -= dt;
+      let best = 0, at = -1;
+      for (let i = 0; i < bands; i++) {
+        const r = (visOut[i] - visWPrev[i]) / Math.max(0.001, dt);
+        visWPrev[i] = visOut[i];
+        if (r > best && visOut[i] > 0.2) { best = r; at = i; }
+      }
+      if (best > 2.5 && at >= 0 && visWGap <= 0) {
+        visWGap = 0.09;
+        const a = 0.06 + 0.22 * Math.min(1, (best - 2.5) / 8);
+        // its place along the gradient: the bar's; from the middle, the bar on the right-hand side (the gradient
+        // there is mirrored, so the ripple shows on both); Vertical: the base
+        const x = vert ? 0 : gMirror ? 0.5 + 0.5 * (at + 0.5) / bands : (at + 0.5) / bands;
+        visWx[visWNext] = x; visWt[visWNext] = 0; visWa[visWNext] = a;
+        visWNext = (visWNext + 1) % VIS_WAVES;
+        if (gMirror) { visWx[visWNext] = 1 - x; visWt[visWNext] = 0; visWa[visWNext] = a; visWNext = (visWNext + 1) % VIS_WAVES; }
+      }
+    }
+    let color = settings.visColor === 1 && visArt ? `rgb(${visArt[0].join(' ')})` :
+      settings.visColor === 4 ? '#' + (settings.visCustom | 0).toString(16).padStart(6, '0') : '#ffffff';
+    let glowColor = color;
+    if (pal) {
+      // a still one is kept until something changes; a moving one is made again each frame (33 stops: cheap)
+      const gk = flow || visWaving() ? '' : [JSON.stringify(pal), len, depth, vert, gMirror].join('/');
+      if (!gk || gk !== visGradKey || !visGradFill) { visGradFill = visGrad(g, pal, gEnds[0], gEnds[1], gMirror); visGradKey = gk; }
+      color = visGradFill;
+      glowColor = visMix(pal, visSpan(pal) / 2 - visPhase);
     }
     // Glass: the blurred layer is cut to the shapes (glassCut below); here a faint sheen, brighter at the tips, and rims
     const glass = settings.visColor === 5;
@@ -3491,7 +3765,7 @@
     let cutPath = '';
     g.fillStyle = g.strokeStyle = color;
     g.shadowBlur = settings.visGlow ? 10 * k : 0;
-    g.shadowColor = typeof color === 'string' ? color : 'rgba(255, 255, 255, .8)';
+    g.shadowColor = glass ? 'rgba(255, 255, 255, .8)' : glowColor;
     const step = len / n, bw = Math.max(1, Math.min(settings.visWidth || 10, step));     // Width, at most a slot
 
     if (settings.visStyle === 3) {                                        // Matrix: columns of changing glyphs
@@ -3504,12 +3778,7 @@
       const a0 = g.globalAlpha;
       g.setTransform(k, 0, 0, k, 0, 0);
       if (glass) color = 'rgba(255, 255, 255, 0.45)';
-      else if (typeof color !== 'string') {                               // Rainbow: along the bar, as the page sees it
-        const up = dir === 'up' || dir === 'down';
-        const gr = up ? g.createLinearGradient(0, 0, len, 0) : g.createLinearGradient(0, len, 0, 0);
-        for (let s = 0; s <= 6; s++) gr.addColorStop(s / 6, `hsl(${(settings.visMirror ? Math.abs(s - 3) / 3 : s / 6) * 300} 90% 65%)`);
-        color = gr;
-      }
+      else if (pal) color = visGrad(g, pal, at(...gEnds[0]), at(...gEnds[1]), gMirror);    // in page space here
       g.font = `600 ${size}px ui-monospace, "MS Gothic", "Noto Sans Mono CJK JP", monospace`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -3523,13 +3792,25 @@
           g.fillText(VIS_GLYPHS[visGrid[j * rows + m]], cx, cy);
         }
       }
+      g.globalAlpha = a0;
+      g.fillStyle = '#ffffff';
+      drawPeaks((j, pk) => {                                              // the peak: a white glyph left at its row
+        const m = Math.min(rows - 1, Math.max(0, Math.round(pk * rows) - 1));
+        if (m < Math.round(level(j) * rows)) return;
+        const [cx, cy] = at(j * step + step / 2, depth - size / 2 - m * size);
+        g.fillText(VIS_GLYPHS[visGrid[j * rows + m]], cx, cy);
+      });
     } else if (settings.visStyle === 1) {                                        // Line: a smooth curve over the tops
       const pts = [];
       for (let j = 0; j < n; j++) pts.push([j * step + step / 2, depth - Math.max(1, level(j) * depth)]);
+      // the two ends: on the base when pinned, else level with the first and last points
+      pts.unshift([0, settings.visPin ? depth - 1 : pts[0][1]]);
+      pts.push([len, settings.visPin ? depth - 1 : pts[n][1]]);
+      const m = pts.length;
       g.beginPath();
-      g.moveTo(0, pts[0][1]);
-      for (let j = 0; j < n - 1; j++) g.quadraticCurveTo(pts[j][0], pts[j][1], (pts[j][0] + pts[j + 1][0]) / 2, (pts[j][1] + pts[j + 1][1]) / 2);
-      g.lineTo(len, pts[n - 1][1]);
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (let j = 1; j < m - 1; j++) g.quadraticCurveTo(pts[j][0], pts[j][1], (pts[j][0] + pts[j + 1][0]) / 2, (pts[j][1] + pts[j + 1][1]) / 2);
+      g.lineTo(pts[m - 1][0], pts[m - 1][1]);
       g.lineWidth = glass ? 1.5 : 2;
       g.lineJoin = g.lineCap = 'round';
       if (glass) g.strokeStyle = 'rgba(255, 255, 255, 0.7)';
@@ -3539,12 +3820,16 @@
       g.closePath();
       if (cut) {
         cutPath = `M${P(0, depth)}L${P(0, pts[0][1])}`;
-        for (let j = 0; j < n - 1; j++) cutPath += `Q${P(pts[j][0], pts[j][1])} ${P((pts[j][0] + pts[j + 1][0]) / 2, (pts[j][1] + pts[j + 1][1]) / 2)}`;
-        cutPath += `L${P(len, pts[n - 1][1])}L${P(len, depth)}Z`;
+        for (let j = 1; j < m - 1; j++) cutPath += `Q${P(pts[j][0], pts[j][1])} ${P((pts[j][0] + pts[j + 1][0]) / 2, (pts[j][1] + pts[j + 1][1]) / 2)}`;
+        cutPath += `L${P(len, pts[m - 1][1])}L${P(len, depth)}Z`;
       }
+      const la = g.globalAlpha;
       g.globalAlpha *= glass ? 1 : 0.3;
       g.shadowBlur = 0;
       g.fill();
+      g.globalAlpha = la;
+      if (glass) g.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      drawPeaks((j, pk) => { g.beginPath(); g.arc(j * step + step / 2, depth - pk * depth - 2, 1.3, 0, Math.PI * 2); g.fill(); });
     } else if (settings.visStyle === 2) {                                 // Dots: a column of dots for each slot
       const d = Math.max(2, Math.min(bw, step * 0.9)), gap = Math.max(1.5, d * 0.45);
       g.beginPath();
@@ -3560,6 +3845,12 @@
       }
       g.fill();
       rim();
+      if (glass) g.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      drawPeaks((j, pk) => {                                              // the peak: one dot left on its row
+        const m = Math.max(0, Math.round(pk * depth / (d + gap)) - 1);
+        if (m < Math.max(1, Math.round(level(j) * depth / (d + gap)))) return;
+        g.beginPath(); g.arc(j * step + step / 2, depth - d / 2 - m * (d + gap), d / 2, 0, Math.PI * 2); g.fill();
+      });
     } else {                                                              // Bars
       g.beginPath();
       for (let j = 0; j < n; j++) {
@@ -3572,6 +3863,12 @@
       }
       g.fill();
       rim();
+      if (glass) g.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      drawPeaks((j, pk) => {                                              // the peak: a short line over the bar
+        const y = depth - pk * depth - 3;
+        if (pk * depth < Math.max(2, level(j) * depth) + 1) return;
+        g.fillRect(j * step + (step - bw) / 2, Math.max(0, y), bw, 2);
+      });
     }
     if (cut) {
       if (!visGlass.isConnected) document.body.append(visGlass);
@@ -3813,14 +4110,7 @@
     const row = el('div', 'am-set-row', card);
     el('div', 'am-set-label', row).textContent = 'AI-generated songs';
     ui.seg(row, [['Off', 0], ['Mark', 1], ['Skip', 2], ['Hide', 3]], () => settings.aiMode,
-      v => { settings.aiMode = v; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists(); explain(); }, 'am-set-wide');
-    const note = el('div', 'am-set-note', card);
-    note.style.margin = '-4px 0 10px';
-    const explain = () => { note.textContent = ['No checks and no marks',
-      'An "AI" mark on songs by AI artists',
-      'Marked, and skipped when they start. Never a song you picked yourself',
-      'Skipped, and hidden from lists. In the queue and on your playlists they are dimmed, not hidden'][settings.aiMode]; };
-    explain();
+      v => { settings.aiMode = v; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists(); }, 'am-set-wide');
 
     el('div', 'am-set-subhead', p).textContent = 'Lists';
     const lc = el('div', 'am-set-card', p);
@@ -3840,7 +4130,7 @@
           (i && i.error ? '. Last update failed: ' + i.error : '');
       }
       const v = Object.values(aiMarks);
-      mine.textContent = 'Your marks: ' + v.filter(x => x === 1).length + ' AI, ' + v.filter(x => x === 0).length + ' not AI. Set them in the 3-dot menus';
+      mine.textContent = 'Your marks: ' + v.filter(x => x === 1).length + ' AI, ' + v.filter(x => x === 0).length + ' not AI';
     };
     aiPanelRefresh();
     const cr = el('div', 'am-set-note', p);
@@ -4420,7 +4710,6 @@
         dHead.addEventListener('click', () => { perPageOpen = !perPageOpen; showOpen(); });
         renderPerPage = () => {
           dBox.replaceChildren();
-          el('div', 'am-set-note', dBox).textContent = 'Pages you leave alone use the main Dim and Blur.';
           for (const [k, label] of PAGES) {
             el('div', 'am-set-pagehead', dBox).textContent = label + (k === curPage ? ' (this page)' : '');
             ui.range(dBox, 'Dim', 0, 100, 1, '%', () => dimFor(k), v => {
@@ -4623,7 +4912,7 @@
   };
 
   let gmEl = null;
-  let gmApi = null;              // while open: { surprise, close, painted() } (the tour shows the maker with it)
+  let gmApi = null;              // while open: { surprise, close, lock(), painted(), changed() } (the tour shows the maker with it)
   let gmOpening = false, gmAbort = false;   // reading the saved strokes; gmShut during that stops the open
   // close the maker unsaved, also while it is still opening (the tour uses this)
   const gmShut = () => {
@@ -4817,10 +5106,18 @@
       gmApi = null;
       for (const c of gmTmps) c.width = c.height = 0;      // free the work canvases
     };
-    ui.button(foot, 'Cancel', close, 'am-set-plain');
-    gmApi = { surprise, close, painted: () => painted, changed: () => changed };
+    const cancel = ui.button(foot, 'Cancel', close, 'am-set-plain');
     const apply = el('button', 'am-set-btn am-set-primary', foot);
     apply.textContent = 'Apply';
+    // lock(true): the tour still has steps in the maker; closing it now would leave the tour pointing at nothing
+    let locked = false;
+    const lock = on => {
+      if (on === locked || apply.textContent !== 'Apply') return;
+      locked = on;
+      for (const b of [cancel, apply]) { b.disabled = on; b.title = on ? 'Finish the gradient steps first' : ''; }
+      foot.classList.toggle('am-gm-locked', on);
+    };
+    gmApi = { surprise, close, lock, painted: () => painted, changed: () => changed };
     apply.addEventListener('click', async () => {
       apply.disabled = true;
       apply.textContent = 'Saving…';
@@ -4941,6 +5238,7 @@
     .am-gm-panel .am-set-foot { position: sticky; bottom: -14px; z-index: 5; margin: 12px -14px -14px; padding: 10px 14px 14px;
       background: rgb(28 28 30); border-radius: 0 0 22px 22px; }
     .am-gm-panel .am-set-primary { transition: box-shadow .3s, background .3s; }
+    .am-gm-locked .am-set-btn { opacity: .4; cursor: not-allowed; box-shadow: none; }
     .am-gm-changed .am-gm-panel .am-set-primary { background: #22e06b; color: #04150a;
       box-shadow: 0 0 0 3px rgb(34 224 107 / .25), 0 0 18px rgb(34 224 107 / .45); }
     .am-gm-sw { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
@@ -6938,10 +7236,13 @@
     }
   };
   /* ---------- tour: a guided walk through every feature, on the real page ---------- */
-  // Who sees what: every step has an id, and the ids already seen are kept (localStorage "am-tour-seen"). After the page
-  // loads, the steps not seen yet are shown: all of them on a first install (and on the first version with the tour),
-  // later only the ones added since. "Later" keeps them for the next page load;
-  // "Skip tour", the close button, Esc and finishing mark them as seen. Settings > Misc > Updates replays all of it.
+  // Who sees what: the tiles come up on every page load until "Don't show this again" (am-tour-hide) is ticked. Each
+  // step has an id, and the ids already offered are kept (localStorage "am-tour-seen"): steps added since then are
+  // shown as "What's new".
+  // Start runs only the basics (basic: true); each tile runs its chapter; every run ends back on the tiles, where Start
+  // becomes "Start listening". The steps shown are kept (am-tour-done: ticks on the tiles); once every part is done,
+  // "Don't show this again" (am-tour-hide) ticks itself. Until then the settings show a hint (tourHint).
+  // Settings > Misc > Updates opens the tiles any time.
   // Console: amTour() the full tour, amTour('2.0.0') as an update from that version would show it.
   // It starts on a page of tiles, one per chapter. In a step, the parts pointed at are cut out of the dark cover and
   // stay live: the user clicks, drags and points at the real bar and settings and sees the change. Everything else is
@@ -6954,6 +7255,9 @@
   const TOUR_FULL_KEY = 'am-tour-full';       // '1': the whole tour was done or skipped once; before that, every step is shown
   const TOUR_FIRST = '2.0.0';                  // the first version with the tour: an update from before it shows everything
   const TOUR_WAIT_MS = 2500;
+  const TOUR_DONE_KEY = 'am-tour-done';       // ids of the steps shown so far: the ticks on the tiles
+  const TOUR_HIDE_KEY = 'am-tour-hide';       // '1': "Don't show this again" (ticked by hand, or by going through every part)
+  const TOUR_HINT_KEY = 'am-tour-nohint';     // '1': the hint in the settings ("finish the tour") told never to come back
   const TOUR_KEYS_KEY = 'am-tour-keys';        // '1': the arrow keys were used, so the hint under the card is gone                   // after the page loads
   // worked out now, before any file below writes its own keys
   const tourFresh = store.get(TOUR_SEEN_KEY, null) === null && (store.get(TOUR_FRESH_KEY, '') === '1' ||
@@ -7020,8 +7324,7 @@
   // the chapters: the tiles on the first page. w / h: the tile's size in grid cells
   const TOUR_CHAPTERS = {
     'The bar': { color: '#fa586a', w: 2, h: 1, icon: P.play },
-    'Set it up': { color: '#2d89ef', w: 1, h: 1,
-      icon: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z' },
+    'Visualiser': { color: '#2d89ef', w: 1, h: 1, icon: 'M3 9h3v6H3zm5-5h3v16H8zm5 3h3v10h-3zm5 4h3v2h-3z' },
     'Look': { color: '#9f00a7', w: 1, h: 1,
       icon: 'M12 3a9 9 0 000 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z' },
     'Sound': { color: '#00a300', w: 2, h: 1, icon: 'M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z' },
@@ -7076,15 +7379,15 @@
         });
       },
       try: { text: 'Waiting for a song…', done: () => !tourIdle() } },
-    { id: 'bar', since: '1.0.0', ch: 'The bar', title: 'Your new bar',
+    { id: 'bar', basic: true, since: '1.0.0', ch: 'The bar', title: 'Your new bar',
       text: 'Play, skip, shuffle, repeat. Drag the line to seek.',
       target: () => [bar],
       try: { text: 'Click the art to open the player', done: () => document.documentElement.classList.contains('am-player-open') } },
-    { id: 'song', since: '1.0.0', ch: 'The bar', title: 'Links everywhere',
+    { id: 'song', basic: true, since: '1.0.0', ch: 'The bar', title: 'Links everywhere',
       text: 'Title, artist and album take you there. The heart likes it.',
       when: () => formNow !== 'rail',                       // upright: the title is in the tape, not beside the art
       target: () => [art, info, likeBtn] },
-    { id: 'layouts', since: '1.8.0', ch: 'The bar', title: 'Put it anywhere',
+    { id: 'layouts', basic: true, since: '1.8.0', ch: 'The bar', title: 'Put it anywhere',
       text: 'Pick a side and a shape.',
       when: () => !isMobile(),
       target: () => [bar],
@@ -7116,29 +7419,43 @@
       text: 'Open one. Click it again to close.',
       target: () => [lyricsBtn, queueBtn] },
 
-    { id: 'settings', since: '1.3.0', ch: 'Set it up', title: 'Settings live here',
+    { id: 'settings', basic: true, since: '1.3.0', ch: 'The bar', title: 'Settings live here',
       text: () => 'The r1ytm entry in the sidebar' + (tourKey('settings') ? ', or ' + tourKey('settings') : '') + '.',
       target: () => [tourGuide('r1ytm')], side: 'right' },
-    { id: 'behavior', since: '1.9.4', ch: 'Set it up', title: 'Auto-hide',
+    { id: 'behavior', since: '1.9.4', ch: 'The bar', title: 'Auto-hide',
       text: 'The bar hides until you need it.',
       set: { cat: 'Bar & menus', rows: ['Auto-hide', 'Hide after', 'Show on a new song'] }, also: () => [bar] },
-    { id: 'glass', since: '1.3.0', ch: 'Set it up', title: 'Glass',
+    { id: 'glass', since: '1.3.0', ch: 'The bar', title: 'Glass',
       text: 'Drag a slider and watch the bar.',
       set: { cat: 'Bar & menus', rows: ['Bar opacity', 'Bar blur', 'Bar size'] }, also: () => [bar] },
 
-    { id: 'presets', since: '1.9.5', ch: 'Look', title: 'One-click looks',
+    // the visualiser in parts of a few rows each, side by side in the settings: each part fits on screen
+    { id: 'visualiser', since: '2.0.0', ch: 'Visualiser', title: 'Visualiser',
+      text: 'The music dances out of the bar. Pick a style.',
+      set: { cat: 'Look', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
+      try: { text: 'Turn it on', done: () => !!settings.visualiser } },
+    { id: 'visualiser-color', since: '2.0.0', ch: 'Visualiser', title: 'Its colors',
+      text: "White, the cover's colors, a rainbow, your own gradient or glass.",
+      set: { cat: 'Look', rows: ['Color', 'Custom color', 'Gradient colors', 'Album colors'] }, also: () => [bar] },
+    { id: 'visualiser-flow', since: '2.0.0', ch: 'Visualiser', title: 'Colors on the move',
+      text: 'A gradient can flow along the bars or up them. Wave sends a ripple out from every jump.',
+      set: { cat: 'Look', rows: ['Gradient direction', 'Flow', 'Flow speed'] }, also: () => [bar] },
+    { id: 'visualiser-size', since: '2.0.0', ch: 'Visualiser', title: 'Its size',
+      text: 'How many bars, how wide, how tall, how see-through.',
+      set: { cat: 'Look', rows: ['Count', 'Width', 'Height', 'Opacity'] }, also: () => [bar] },
+    { id: 'visualiser-feel', since: '2.0.0', ch: 'Visualiser', title: 'Its shape',
+      text: 'From the middle out, soft ends, a glow.',
+      set: { cat: 'Look', rows: ['From the middle', 'Pin the ends', 'Glow'] }, also: () => [bar] },
+    { id: 'visualiser-motion', since: '2.0.0', ch: 'Visualiser', title: 'How it moves',
+      text: "cava's smooth motion, Monstercat hills, and peaks that fall, fade or bounce.",
+      set: { cat: 'Look', rows: ['Smoothing', 'Shape', 'Peaks', 'Peak gravity', 'Frame rate'] }, also: () => [bar] },
+
+    { id: 'presets', basic: true, since: '1.9.5', ch: 'Look', title: 'One-click looks',
       text: 'Try one. You can always come back.',
       set: { cat: 'Look', sub: 'Presets' }, also: () => [bar] },
     { id: 'art', since: '1.9.5', ch: 'Look', title: 'Art and motion',
       text: 'Sharper art, a glow from the cover, and how fast things move.',
       set: { cat: 'Look', rows: ['High-quality art', 'Art circle', 'Animations', 'Animation speed'] } },
-    { id: 'visualiser', since: '2.0.0', ch: 'Look', title: 'Visualiser',
-      text: 'The music dances out of the bar. Pick a style and a color.',
-      set: { cat: 'Look', rows: ['Visualiser', 'Style', 'Color', 'Custom color'] }, also: () => [bar],
-      try: { text: 'Turn it on', done: () => !!settings.visualiser } },
-    { id: 'visualiser-feel', since: '2.0.0', ch: 'Look', title: 'Make it move your way',
-      text: 'Where it shows, how many bars, a glow, how smooth, how tall.',
-      set: { cat: 'Look', rows: ['Only on the player page', 'Count', 'Width', 'From the middle', 'Glow', 'Smoothing', 'Height', 'Opacity'] }, also: () => [bar] },
     { id: 'font', since: '1.5.0', ch: 'Look', title: 'Your font',
       text: 'From your device, Google Fonts or a file.',
       set: { cat: 'Font' }, also: () => [bar] },
@@ -7221,7 +7538,8 @@
       set: { cat: 'Misc', rows: ['Vinyl', 'Spin', 'Player page pop'] }, also: () => [bar] },
   ];
 
-  /* which steps */
+  /* which steps. Start runs the basics (basic: true, and "play" before them); each tile runs its chapter. Every run
+     ends back on the tiles */
   // ids seen before the whole tour was taken once (test builds) don't count: a user from 1.9 gets the whole tour
   const tourSeen = () => {
     if (store.get(TOUR_FULL_KEY, '') !== '1') return new Set();
@@ -7242,7 +7560,47 @@
   // "play" is a helper, never news on its own
   const tourUnseen = () => { const seen = tourSeen(); return tourValid().filter(s => !seen.has(s.id) && s.id !== 'play'); };
   // the tour takes over from the "What's new" popup (changelog.js asks)
-  const tourDue = () => settings.tourAuto !== 0 && tourUnseen().length > 0;
+  // the tiles come up on every page load until "Don't show this again" is ticked (by hand, or by doing every part)
+  const tourDue = () => settings.tourAuto !== 0 && store.get(TOUR_HIDE_KEY, '') !== '1';
+  // progress: the steps shown so far, and the parts (chapters) with steps left. Going through every part ticks
+  // "Don't show this again"
+  const tourDone = () => {
+    try { const a = JSON.parse(store.get(TOUR_DONE_KEY, '[]')); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); }
+  };
+  // what isn't offered here at all (a phone, the peek off) is left out; "play", the tape and the rest are asked again
+  // when they come up
+  const tourHere = s => !s.when || s.id === 'tape' || s.when();
+  const tourParts = () => {
+    // only what is offered right now: a step skipped here (the tape with no tape) can't hold the tour open
+    const d = tourDone(), all = tourValid().filter(s => s.id !== 'play' && (!s.when || s.when()));
+    return Object.keys(TOUR_CHAPTERS).map(ch => {
+      const st = all.filter(s => s.ch === ch);
+      return { ch, n: st.length, left: st.filter(s => !d.has(s.id)).length };
+    }).filter(p => p.n);
+  };
+  const tourDoneAdd = id => {
+    const d = tourDone();
+    if (d.has(id)) return;
+    d.add(id);
+    store.set(TOUR_DONE_KEY, JSON.stringify([...d]));
+    if (!tourParts().some(p => p.left)) store.set(TOUR_HIDE_KEY, '1');
+  };
+  // the hint at the top of the settings (settings-panel.js): until the tour is done, hidden or the hint told to go
+  const tourHint = head => {
+    if (tourEl || store.get(TOUR_HIDE_KEY, '') === '1' || store.get(TOUR_HINT_KEY, '') === '1') return;
+    const parts = tourParts(), left = parts.filter(p => p.left).length;
+    if (!left) return;
+    const box = el('div', 'am-tour-sethint', head);
+    el('span', 'am-tour-sethint-t', box).textContent = left === parts.length ? 'New here? Take the tour' : 'Tour: ' + left + ' of ' + parts.length + ' parts left';
+    const go = el('button', 'am-tour-sethint-go', box);
+    go.type = 'button';
+    go.textContent = left === parts.length ? 'Start' : 'Continue';
+    go.addEventListener('click', () => startTour());
+    const never = el('button', 'am-tour-sethint-x', box);
+    never.type = 'button';
+    never.textContent = 'Never show again';
+    never.addEventListener('click', () => { store.set(TOUR_HINT_KEY, '1'); box.remove(); });
+  };
 
   /* geometry: everything in window pixels, { left, top, right, bottom } */
   const tourShown = n => {
@@ -7263,8 +7621,8 @@
     }
     return u;
   };
-  const tourPad = (t, p = 6) => t && { left: Math.max(2, t.left - p), top: Math.max(2, t.top - p),
-    right: Math.min(innerWidth - 2, t.right + p), bottom: Math.min(innerHeight - 2, t.bottom + p) };
+  const tourPad = (t, p = 6, py = p) => t && { left: Math.max(2, t.left - p), top: Math.max(2, t.top - py),
+    right: Math.min(innerWidth - 2, t.right + p), bottom: Math.min(innerHeight - 2, t.bottom + py) };
   // where the card goes: beside the target on the side asked for (or the first with room), else the corner or edge
   // that covers the least of it
   const tourSpot = (t, w, h, prefer) => {
@@ -7382,7 +7740,8 @@
       }
     } else if (s.target) main = tourRect(s.target());
     const isBar = s.target && !s.set && (s.target()[0] === bar || bar.contains(s.target()[0] || null));
-    main = tourPad(main);
+    // settings rows sit 14 px inside their card: the ring goes just past the card's edge, with room above and below
+    main = s.set ? tourPad(main, 16, 10) : tourPad(main);
     const out = [main && Object.assign(main, { k: isBar && formNow === 'rail' || s.target && s.target()[0] === bar ? 26 : 14 })];
     if (s.also && !tourIdle()) for (const n of s.also()) {
       const r = tourPad(tourRect([n]));
@@ -7531,14 +7890,30 @@
     if (how === 'off') root.remove(); else setTimeout(() => root.remove(), dur(180));
   };
 
-  // the next page in direction d whose step is offered now
-  const tourNext = d => {
-    for (let i = tour.i + d; i >= 0 && i < tour.pages.length; i += d) {
-      const s = tour.pages[i].step;
-      if (!s || !s.when || s.when()) { tourShow(i); return; }
-    }
-    if (d > 0) endTour('done');
+  // the gradient maker's steps (every frame): its Cancel and Apply are locked while more of its steps follow in this run.
+  // On the last one they work; closing it there (Apply or Cancel) goes on to the next step by itself
+  const tourGmWatch = () => {
+    const page = tour.pages[tour.i], s = page && page.step;
+    if (!s || !s.gm) return;
+    if (gmApi) {
+      tour.gmSeen = true;
+      const run = tour.run || [], k = run.indexOf(tour.i);
+      gmApi.lock(run.slice(k + 1).some(j => tour.pages[j].step.gm));
+    } else if (tour.gmSeen && !gmEl && !gmOpening) { tour.gmSeen = false; tour.gm = false; tourNext(1); }
   };
+  // the next page of the run (tour.run: page numbers) in direction d whose step is offered now; past either end of
+  // the run: back to the tiles
+  const tourNext = d => {
+    const run = tour.run || [];
+    for (let k = run.indexOf(tour.i) + d; k >= 0 && k < run.length; k += d) {
+      const s = tour.pages[run[k]].step;
+      if (!s.when || s.when()) { tourShow(run[k]); return; }
+    }
+    tourShow(0);
+  };
+  const tourRun = run => { tour.run = run; tour.i = 0; tourNext(1); };
+  // the basics done: Start closes the tour ("Start listening")
+  const tourBasicsDone = () => { const d = tourDone(); return tour.pages.every(p => !p.step || !p.step.basic || d.has(p.step.id)); };
 
   const tourButton = (parent, text, cls, fn) => {
     const b = el('button', 'am-set-btn ' + cls, parent);
@@ -7563,11 +7938,12 @@
   const tourHome = () => {
     const { home } = tourUi;
     home.replaceChildren();
-    const partial = tour.partial;
+    const partial = tour.partial, done = tourDone(), basics = !partial && tourBasicsDone();
     const head = el('div', 'am-tour-hhead', home);
     el('div', 'am-tour-hkick', head).textContent = 'r1ytm ' + VERSION_NAME;
-    el('div', 'am-tour-htitle', head).textContent = partial ? "What's new" : tourFresh ? 'Welcome' : 'Take a tour';
-    el('div', 'am-tour-hsub', head).textContent = partial ? 'A quick look at what was added.' : 'Pick a tile, or start from the top.';
+    el('div', 'am-tour-htitle', head).textContent = partial ? "What's new" : basics ? 'What next?' : tourFresh ? 'Welcome' : 'Take a tour';
+    el('div', 'am-tour-hsub', head).textContent = partial ? 'A quick look at what was added.' :
+      basics ? 'Pick a part to explore, or start listening.' : 'Start with the basics, or pick a tile.';
     // a pre-release (version_name like 2.0-pre): said so, under the title
     if (/pre|beta|rc/i.test(VERSION_NAME)) el('div', 'am-tour-hpre', head).textContent = 'Pre-release: things may still change before the full release.';
     const grid = el('div', 'am-tour-grid', home);
@@ -7586,29 +7962,52 @@
       b.addEventListener('click', go);
       return b;
     };
-    const steps = tour.pages.filter(p => p.step);
-    const start = tile(partial ? 'See it' : 'Start', steps.length + (steps.length === 1 ? ' step' : ' steps'), 'am-tour-start',
-      '#fa586a', 2, 2, P.play, () => tourNext(1));
+    // counted: what is offered right now (the tape step is left out while there is no tape)
+    const steps = tour.pages.filter(p => p.step && p.step.id !== 'play' && (!p.step.when || p.step.when()));
+    const ix = f => tour.pages.map((p, i) => p.step && f(p) ? i : -1).filter(i => i > 0);
+    const nb = steps.filter(p => p.step.basic).length;
+    // every step in order, then back to the tiles
+    if (!partial) {
+      const full = tourButton(head, '', 'am-tour-full', () => tourRun(ix(() => true)));
+      tourIcon(full, P.play, 'am-tour-fullicon');
+      el('span', null, full).textContent = 'Full tour';
+      el('span', 'am-tour-fullsub', full).textContent = steps.length + ' steps';
+    }
+    const start = partial ? tile('See it', steps.length + (steps.length === 1 ? ' step' : ' steps'), 'am-tour-start', '#fa586a', 2, 2, P.play,
+        () => tourRun(ix(() => true)))
+      : basics ? tile('Start listening', 'Close the tour', 'am-tour-start', '#fa586a', 2, 2, P.play, () => endTour('done'))
+      : tile('Start', 'The basics, ' + nb + ' steps', 'am-tour-start', '#fa586a', 2, 2, P.play,
+        () => tourRun(ix(p => p.step.basic || p.step.id === 'play')));
+    // the cover as the tile's own background, with the shade over it: a separate <img> could be painted over the
+    // label and stay so until something else repainted the tile
     if (!tourIdle() && art.src) {
-      const img = el('img', 'am-tour-tart', start);
-      img.alt = '';
-      img.src = art.src;
-      start.prepend(img);
+      start.classList.add('am-tour-hasart');
+      start.style.setProperty('--art', 'url(' + JSON.stringify(art.src) + ')');
     }
     const chapters = [...new Set(steps.map(p => p.ch))];
     for (const ch of chapters) {
       const c = TOUR_CHAPTERS[ch] || { color: '#555', w: 1, h: 1 };
-      const k = steps.filter(p => p.ch === ch).length;
-      const t = tile(ch, k + (k === 1 ? ' step' : ' steps'), '', c.color, partial ? 1 : c.w, c.h, c.icon, () => {
-        const i = tour.pages.findIndex(p => p.ch === ch);
-        tour.i = i - 1;
-        tourNext(1);
-      });
-      if (steps.some(p => p.ch === ch && p.isNew)) el('span', 'am-tour-tnew', t).textContent = 'New';
+      const mine = steps.filter(p => p.ch === ch), k = mine.length, left = mine.filter(p => !done.has(p.step.id)).length, all = !left;
+      const t = tile(ch, all ? 'Done' : left < k ? left + ' of ' + k + ' left' : k + (k === 1 ? ' step' : ' steps'), all ? 'am-tour-tdone' : '', c.color, partial ? 1 : c.w, c.h, c.icon,
+        () => tourRun(ix(p => p.ch === ch)));
+      if (all) tourIcon(t, 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z', 'am-tour-tcheck');
+      else if (mine.some(p => p.isNew)) el('span', 'am-tour-tnew', t).textContent = 'New';
     }
     const foot = el('div', 'am-tour-hfoot', home);
+    // "Don't show this again": no tiles after the page loads (Settings > Misc > Updates still opens them)
+    const hide = tourButton(foot, '', 'am-tour-link am-tour-check', () => {
+      const on = store.get(TOUR_HIDE_KEY, '') !== '1';
+      store.set(TOUR_HIDE_KEY, on ? '1' : '0');
+      showHide();
+    });
+    hide.setAttribute('role', 'checkbox');
+    const box = el('span', 'am-tour-box', hide);
+    box.append(svg('M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'));
+    el('span', null, hide).textContent = "Don't show this again";
+    const showHide = () => { const on = store.get(TOUR_HIDE_KEY, '') === '1'; hide.setAttribute('aria-checked', String(on)); hide.classList.toggle('am-on', on); };
+    showHide();
     tourButton(foot, 'Later', 'am-tour-link', () => endTour('later')).title = 'Remind me on the next page load';
-    tourButton(foot, 'Skip tour', 'am-tour-link', () => endTour('skip'));
+    tourButton(foot, 'Close', 'am-tour-link', () => endTour('skip'));
     if (!isMobile()) tourKeyHint(foot, [['← ↑ ↓ →', 'pick a tile'], ['Enter', 'open it']]);
     start.focus({ preventScroll: true });
   };
@@ -7632,6 +8031,7 @@
       return;
     }
     tour.found = false;
+    tour.gmSeen = false;
     if (s && s.zen) openZenPreview();
     else if (zenPreview) closeZen();
     if (s && s.gm) { tour.gm = true; tourGmOpen(typeof s.gm === 'string' ? s.gm : ''); }
@@ -7642,7 +8042,8 @@
     } else tourSheetClose();
     if (s && s.before) tour.undo = s.before();
 
-    const steps = tour.pages.filter(p => p.step);
+    if (s && s.id !== 'play') tourDoneAdd(s.id);
+    const run = (tour.run || []).filter(k => { const t = tour.pages[k].step; return t.id !== 'play' && (!t.when || t.when()); }), last = tour.run && tour.run.indexOf(i) === tour.run.length - 1;
     tag.replaceChildren();
     const c = s && TOUR_CHAPTERS[page.ch];
     if (c && c.icon) tourIcon(tag, c.icon, 'am-tour-tagicon');
@@ -7650,29 +8051,19 @@
     tag.style.setProperty('--c', c ? c.color : '#fa586a');
     neu.hidden = !page.isNew;
     neu.textContent = page.isNew ? 'New' : '';
-    count.textContent = s ? (steps.indexOf(page) + 1) + ' / ' + steps.length : '';
+    count.textContent = s && s.id !== 'play' ? (run.indexOf(i) + 1) + ' / ' + run.length : '';
     head.textContent = s ? s.title : page.title;
     body.textContent = s ? (typeof s.text === 'function' ? s.text() : s.text) : page.text;
     ctl.replaceChildren();
     if (s && s.controls) s.controls(ctl);
-    if (page.kind === 'end') {
-      tourButton(ctl, 'All tiles', 'am-set-soft', () => tourShow(0));
-      tourButton(ctl, "What's new", 'am-set-soft', () => { endTour('done'); openChangelog('all'); });
-    }
     tryRow.hidden = !(s && s.try);
     tryRow.classList.remove('am-done');
     main.classList.remove('am-tour-pulse');
     if (s && s.try) tryText.textContent = s.try.text;
 
     foot.replaceChildren();
-    let next;
-    if (page.kind === 'end') {
-      tourButton(foot, 'Back', 'am-tour-push', () => tourNext(-1));
-      next = tourButton(foot, 'Done', 'am-set-primary', () => endTour('done'));
-    } else {
-      tourButton(foot, 'Back', 'am-tour-push am-set-soft', () => tourNext(-1));
-      next = tourButton(foot, s && s.id === 'play' ? 'Skip' : 'Next', 'am-set-primary', () => tourNext(1));
-    }
+    tourButton(foot, 'Back', 'am-tour-push am-set-soft', () => tourNext(-1));
+    const next = tourButton(foot, s && s.id === 'play' ? 'Skip' : last ? 'Done' : 'Next', 'am-set-primary', () => tourNext(1));
     next.focus({ preventScroll: true });
     // the keys, until they have been used once (then never again)
     tourUi.keys.replaceChildren();
@@ -7696,9 +8087,7 @@
     const valid = tourValid();
     let steps = list || valid;
     if (!list && from !== undefined && cmpV(from, TOUR_FIRST) >= 0) steps = valid.filter(s => cmpV(s.since, from) > 0);
-    // what isn't offered here at all (a phone, the peek off) is left out; "play", the tape and the rest are asked again
-    // when they come up
-    const here = s => !s.when || s.id === 'tape' || s.when();
+    const here = tourHere;
     const play = valid.find(s => s.id === 'play');
     steps = steps.filter(s => s.id !== 'play' && here(s));
     if (!steps.length) return;
@@ -7708,11 +8097,10 @@
     if (play && firstBar >= 0) steps.splice(firstBar, 0, play);
     const pages = [{ kind: 'home' }];
     for (const s of steps) pages.push({ step: s, ch: s.ch, isNew: !tourFresh && cmpV(s.since, TOUR_FIRST) >= 0 });
-    pages.push({ kind: 'end', title: "You're all set", text: 'Run it again from Settings › Misc › Updates.' });
 
     const root = tourEl = el('div', 'am-tour am-tour-first', document.body);
     document.documentElement.classList.add('am-tour-on');
-    tour = { pages, i: 0, undo: null, sheet: null, found: false, back: document.activeElement, partial, tried: false, doneAt: 0 };
+    tour = { pages, i: 0, run: null, undo: null, sheet: null, found: false, back: document.activeElement, partial, tried: false, doneAt: 0 };
     const dim = el('div', 'am-tour-dim', root);
     const rings = el('div', 'am-tour-rings', root);
     const card = el('div', 'am-tour-card', root);
@@ -7759,7 +8147,7 @@
     }
     root.addEventListener('wheel', e => { e.stopPropagation(); if (!card.contains(e.target) && !home.contains(e.target)) e.preventDefault(); }, { passive: false });
     // every frame: the cut-out follows a scroll exactly (rings and cover); the card waits for it to settle
-    const loop = () => { if (!tourEl || tourEl !== root) return; tourPlace(); tourTimer = requestAnimationFrame(loop); };
+    const loop = () => { if (!tourEl || tourEl !== root) return; tourPlace(); tourGmWatch(); tourTimer = requestAnimationFrame(loop); };
     tourTimer = requestAnimationFrame(loop);
     card.style.visibility = 'hidden';                     // until it has a place
     tourShow(0);
@@ -7935,11 +8323,33 @@
     .am-tour-start .am-tour-ticon { width: 64px; max-width: none; height: 64px; }
     .am-tour-start .am-tour-tlabel { font-size: clamp(28px, 3vw, 40px); font-weight: 800; }
     .am-tour-start .am-tour-tsub { font-size: 15px; }
-    .am-tour-tart { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .am-tour-start:has(.am-tour-tart)::before { content: ""; position: absolute; inset: 0; z-index: 0;
-      background: linear-gradient(to top, rgb(0 0 0 / .75), rgb(0 0 0 / .1) 60%, rgb(250 88 106 / .25)); }
-    .am-tour-start:has(.am-tour-tart) > :not(.am-tour-tart) { z-index: 1; }
-    .am-tour-hfoot { display: flex; align-items: center; gap: 8px; }
+    .am-tour-start.am-tour-hasart { background: linear-gradient(to top, rgb(0 0 0 / .75), rgb(0 0 0 / .1) 60%, rgb(250 88 106 / .25)),
+      var(--art) center / cover, #b5179e; }
+    .am-tour-hasart .am-tour-ticon, .am-tour-hasart .am-tour-tlabel, .am-tour-hasart .am-tour-tsub { filter: drop-shadow(0 1px 6px rgb(0 0 0 / .6)); }
+    .am-tour-home .am-tour-full { all: unset; cursor: pointer; display: flex; width: max-content; align-items: center; gap: 8px; margin-top: 14px;
+      padding: 8px 16px 8px 12px; border-radius: 999px; background: rgb(255 255 255 / .1); font-size: 15px; font-weight: 700; color: #fff;
+      transition: background .15s ease; }
+    .am-tour-home .am-tour-full:hover, .am-tour-home .am-tour-full:focus-visible { background: rgb(255 255 255 / .2); }
+    .am-tour-fullicon { width: 18px; height: 18px; fill: currentColor; }
+    .am-tour-fullsub { font-weight: 500; color: rgb(255 255 255 / .6); }
+    .am-tour-hfoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .am-tour-tcheck { position: absolute; right: 10px; top: 10px; width: 22px; height: 22px; padding: 3px; border-radius: 50%;
+      background: #fff; fill: #111; }
+    .am-tour-tdone .am-tour-tsub { opacity: .9; }
+    .am-tour-home .am-tour-hfoot .am-tour-check { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; margin-right: 8px; }
+    .am-tour-box { width: 16px; height: 16px; border-radius: 4px; box-sizing: border-box; border: 1.5px solid rgb(255 255 255 / .55);
+      display: grid; place-items: center; }
+    .am-tour-box svg { width: 13px; height: 13px; fill: #111; opacity: 0; }
+    .am-tour-check.am-on .am-tour-box { background: #fff; border-color: #fff; }
+    .am-tour-check.am-on .am-tour-box svg { opacity: 1; }
+    .am-tour-sethint { display: flex; align-items: center; gap: 2px; margin-left: auto; padding: 4px; border-radius: 999px; flex-shrink: 0;
+      background: rgb(250 88 106 / .16); font-size: 13px; color: rgb(255 255 255 / .9); white-space: nowrap; }
+    .am-tour-sethint + .am-set-x { margin-left: 0; }
+    .am-tour-sethint-t { padding: 0 8px 0 10px; }
+    .am-tour-sethint button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 999px; font-weight: 600; }
+    .am-tour-sethint .am-tour-sethint-go { background: #fa586a; color: #fff; }
+    .am-tour-sethint .am-tour-sethint-x { color: rgb(255 255 255 / .55); }
+    .am-tour-sethint button:hover, .am-tour-sethint button:focus-visible { filter: brightness(1.15); color: #fff; }
     .am-tour-hfoot .am-tour-hint { margin-left: auto; }
     .am-tour-hint { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: rgb(255 255 255 / .5); }
     .am-tour-hintitem { display: inline-flex; align-items: center; gap: 4px; }
@@ -7974,7 +8384,8 @@
         if (++tries < 300) tourWait = setTimeout(go, 2000);
         return;
       }
-      startTour(undefined, tourUnseen());
+      const news = tourUnseen();                            // new steps since it was closed: shown as "What's new"
+      startTour(undefined, news.length ? news : undefined);
     };
     tourWait = setTimeout(go, TOUR_WAIT_MS);
   };
@@ -7993,6 +8404,14 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '1.999.0', name: '2.0-pre2', date: '2026-12-17', title: 'Visualiser colours and motion, and a shorter tour', items: [
+      'Visualiser motion now uses cava\'s maths and looks the same at any frame rate. New: Frame rate, Monstercat and Waves shapes, and Peaks that fall, fade or bounce',
+      'Visualiser colours: your own gradient (2 to 8 colours) or one from the album cover, horizontal or vertical, with a flow speed and a Wave flow that ripples from every jump. Rainbow now moves. Pink is gone',
+      'Visualiser size: Count and Width stay the same in any window, the ends are pinned to the bar (a setting), and it is taller by default',
+      'Tour: Start shows just the basics, then you pick a part or start listening. There is also a Full tour button, and a new Visualiser part. It comes back on each load until you tick "Don\'t show this again"',
+      'Gradient maker in the tour: Cancel and Apply wait until its steps are done',
+      'Settings are tidier: most of the descriptions under them are gone',
+    ] },
     { v: '1.99.0', name: '2.0-pre', date: '2026-12-14', title: '2.0: sound, a visualiser, AI songs and a tour', items: [
       'Sound (new settings page): an equalizer as one tone pad, warm to bright and mids forward or back, with Flat, Warm, Bright, Vocal and Scoop presets. Spatial sound makes the stereo wider and adds a small room. A limiter keeps it from clipping. Speed and the YouTube Music prompts moved here from Playback',
       'Visualiser (Look > Visualiser, off by default): the music as bars growing out of the player bar, on any side. Bars, Line, Dots or Matrix; white, the album\'s color, rainbow, pink, glass (blurred like the bar) or your own color; count, width, height, smoothing, glow, from the middle, and only on the player page',
@@ -8223,7 +8642,7 @@
     let tries = 0;
     const show = () => {
       // wait while something else covers the page or the tab is in the background (up to about 10 minutes)
-      if (tourDue()) { store.set(SEEN_KEY, VERSION); return; }      // tour.js shows what is new instead
+      if (tourDue() && tourUnseen().length) { store.set(SEEN_KEY, VERSION); return; }      // tour.js shows what is new instead
       if (zenEl || setEl || clEl || gmEl || tourEl || document.hidden) { if (++tries < 300) setTimeout(show, 2000); return; }
       store.set(SEEN_KEY, VERSION);
       openChangelog(entries);
@@ -9614,36 +10033,22 @@
     const doSave = async () => { await saveCurrentPreset(inp.value || 'My look ' + (userPresets.length + 1)); rebuildSettings(); };
     save.addEventListener('click', doSave);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSave(); } });
-    el('div', 'am-set-note am-th-note', card).textContent = "A preset sets the background, the bar's place and layout, the glass and the font. Change anything after applying it; a preset's gradient can be edited under Background.";
     // art
     el('div', 'am-set-subhead', p).textContent = 'Art';
     const aCard = el('div', 'am-set-card', p);
     ui.toggle(aCard, 'High-quality art', () => settings.hqArt, v => { settings.hqArt = v; saveSettings(); syncHqArt(); });
-    const an = el('div', 'am-set-note', aCard);
-    an.textContent = 'Sharper art on the player page, in the queue and in lists. Uses more data';
-    an.style.margin = '-4px 0 10px';
     ui.toggle(aCard, 'Art circle', () => settings.artCircle, v => { settings.artCircle = v; saveSettings(); syncCircle(acSrc); });
-    const cn = el('div', 'am-set-note', aCard);
-    cn.textContent = 'Player page: the bar bounces, then the blurred art grows out of it in a circle, spins slowly and colors the whole window';
-    cn.style.margin = '-4px 0 10px';
     // animations (helpers.js: motionK, dur(), motionCss(); applySettings sets them). The speed is dimmed while they are off
     el('div', 'am-set-subhead', p).textContent = 'Animations';
     const mCard = el('div', 'am-set-card', p);
     let speedRow = null, mRaf = 0;
     const dimSpeed = () => { if (speedRow) speedRow.classList.toggle('am-set-dim', !settings.anim); };
-    // the notes go inside their rows, as the panel's own rows have them (the label and note in a text column beside the
-    // switch; under a slider), so the rows keep the panel's spacing and the line between them
-    const tRow = ui.toggle(mCard, 'Animations', () => settings.anim, v => { settings.anim = v; applySettings(); saveSettings(); dimSpeed(); });
-    const lt = el('div', 'am-set-ltext');
-    tRow.prepend(lt);
-    lt.append(tRow.querySelector('.am-set-label'));
-    el('div', 'am-set-note', lt).textContent = 'Off: menus, the player page and the bar change at once, and the spinning art stands still. Also off when your system is set to reduce motion';
+    ui.toggle(mCard, 'Animations', () => settings.anim, v => { settings.anim = v; applySettings(); saveSettings(); dimSpeed(); });
     speedRow = ui.range(mCard, 'Animation speed', 50, 300, 10, '%', () => settings.animSpeed, v => {
       settings.animSpeed = v;
       saveSettings();
       if (!mRaf) mRaf = requestAnimationFrame(() => { mRaf = 0; applySettings(); });   // once a frame while dragging
     }, v => fmtSpeed(v / 100));
-    el('div', 'am-set-note', speedRow).textContent = 'Higher is faster';
     dimSpeed();
   };
 
@@ -9678,7 +10083,6 @@
     .am-th-del svg { width: 14px; height: 14px; fill: #fff; }
     .am-th-save { margin-top: 12px; border-top: 1px solid rgb(255 255 255 / .07); padding-top: 12px; }
     .am-th-save .am-set-input { flex: 1; min-width: 0; }
-    .am-th-note { margin-top: 8px; }
   `;
   /* ---------- sync loop ---------- */
   let wasPaused = null, wasMuted = null, wasLiked = null, wasShuf = null, wasRep = null, miniShowAt = 0, wasOpen = false, tick = 0;

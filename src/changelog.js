@@ -6,6 +6,14 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '1.999.0', name: '2.0-pre2', date: '2026-12-17', title: 'Visualiser colours and motion, and a shorter tour', items: [
+      'Visualiser motion now uses cava\'s maths and looks the same at any frame rate. New: Frame rate, Monstercat and Waves shapes, and Peaks that fall, fade or bounce',
+      'Visualiser colours: your own gradient (2 to 8 colours) or one from the album cover, horizontal or vertical, with a flow speed and a Wave flow that ripples from every jump. Rainbow now moves. Pink is gone',
+      'Visualiser size: Count and Width stay the same in any window, the ends are pinned to the bar (a setting), and it is taller by default',
+      'Tour: Start shows just the basics, then you pick a part or start listening. There is also a Full tour button, and a new Visualiser part. It comes back on each load until you tick "Don\'t show this again"',
+      'Gradient maker in the tour: Cancel and Apply wait until its steps are done',
+      'Settings are tidier: most of the descriptions under them are gone',
+    ] },
     { v: '1.99.0', name: '2.0-pre', date: '2026-12-14', title: '2.0: sound, a visualiser, AI songs and a tour', items: [
       'Sound (new settings page): an equalizer as one tone pad, warm to bright and mids forward or back, with Flat, Warm, Bright, Vocal and Scoop presets. Spatial sound makes the stereo wider and adds a small room. A limiter keeps it from clipping. Speed and the YouTube Music prompts moved here from Playback',
       'Visualiser (Look > Visualiser, off by default): the music as bars growing out of the player bar, on any side. Bars, Line, Dots or Matrix; white, the album\'s color, rainbow, pink, glass (blurred like the bar) or your own color; count, width, height, smoothing, glow, from the middle, and only on the player page',
@@ -236,7 +244,7 @@
     let tries = 0;
     const show = () => {
       // wait while something else covers the page or the tab is in the background (up to about 10 minutes)
-      if (tourDue()) { store.set(SEEN_KEY, VERSION); return; }      // tour.js shows what is new instead
+      if (tourDue() && tourUnseen().length) { store.set(SEEN_KEY, VERSION); return; }      // tour.js shows what is new instead
       if (zenEl || setEl || clEl || gmEl || tourEl || document.hidden) { if (++tries < 300) setTimeout(show, 2000); return; }
       store.set(SEEN_KEY, VERSION);
       openChangelog(entries);

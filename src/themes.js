@@ -190,36 +190,22 @@
     const doSave = async () => { await saveCurrentPreset(inp.value || 'My look ' + (userPresets.length + 1)); rebuildSettings(); };
     save.addEventListener('click', doSave);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSave(); } });
-    el('div', 'am-set-note am-th-note', card).textContent = "A preset sets the background, the bar's place and layout, the glass and the font. Change anything after applying it; a preset's gradient can be edited under Background.";
     // art
     el('div', 'am-set-subhead', p).textContent = 'Art';
     const aCard = el('div', 'am-set-card', p);
     ui.toggle(aCard, 'High-quality art', () => settings.hqArt, v => { settings.hqArt = v; saveSettings(); syncHqArt(); });
-    const an = el('div', 'am-set-note', aCard);
-    an.textContent = 'Sharper art on the player page, in the queue and in lists. Uses more data';
-    an.style.margin = '-4px 0 10px';
     ui.toggle(aCard, 'Art circle', () => settings.artCircle, v => { settings.artCircle = v; saveSettings(); syncCircle(acSrc); });
-    const cn = el('div', 'am-set-note', aCard);
-    cn.textContent = 'Player page: the bar bounces, then the blurred art grows out of it in a circle, spins slowly and colors the whole window';
-    cn.style.margin = '-4px 0 10px';
     // animations (helpers.js: motionK, dur(), motionCss(); applySettings sets them). The speed is dimmed while they are off
     el('div', 'am-set-subhead', p).textContent = 'Animations';
     const mCard = el('div', 'am-set-card', p);
     let speedRow = null, mRaf = 0;
     const dimSpeed = () => { if (speedRow) speedRow.classList.toggle('am-set-dim', !settings.anim); };
-    // the notes go inside their rows, as the panel's own rows have them (the label and note in a text column beside the
-    // switch; under a slider), so the rows keep the panel's spacing and the line between them
-    const tRow = ui.toggle(mCard, 'Animations', () => settings.anim, v => { settings.anim = v; applySettings(); saveSettings(); dimSpeed(); });
-    const lt = el('div', 'am-set-ltext');
-    tRow.prepend(lt);
-    lt.append(tRow.querySelector('.am-set-label'));
-    el('div', 'am-set-note', lt).textContent = 'Off: menus, the player page and the bar change at once, and the spinning art stands still. Also off when your system is set to reduce motion';
+    ui.toggle(mCard, 'Animations', () => settings.anim, v => { settings.anim = v; applySettings(); saveSettings(); dimSpeed(); });
     speedRow = ui.range(mCard, 'Animation speed', 50, 300, 10, '%', () => settings.animSpeed, v => {
       settings.animSpeed = v;
       saveSettings();
       if (!mRaf) mRaf = requestAnimationFrame(() => { mRaf = 0; applySettings(); });   // once a frame while dragging
     }, v => fmtSpeed(v / 100));
-    el('div', 'am-set-note', speedRow).textContent = 'Higher is faster';
     dimSpeed();
   };
 
@@ -254,5 +240,4 @@
     .am-th-del svg { width: 14px; height: 14px; fill: #fff; }
     .am-th-save { margin-top: 12px; border-top: 1px solid rgb(255 255 255 / .07); padding-top: 12px; }
     .am-th-save .am-set-input { flex: 1; min-width: 0; }
-    .am-th-note { margin-top: 8px; }
   `;
