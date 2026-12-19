@@ -66,8 +66,8 @@
     const v = video();
     if (v) {
       const st = songTime(), pct = st ? (st.cur / st.dur) * 100 : 0;
-      if (seeking === null) fill.style.width = pct + '%';
-      if (formNow === 'rail') { drawRing(); setProgress(pct); }
+      if (seeking === null && !mixUi) fill.style.width = pct + '%';      // automix.js shows its own during a crossfade
+      if (formNow === 'rail') { drawRing(); setProgress(mixUi ? mixUi.p : pct); }
       if (formNow === 'classic' || formNow === 'rail') {
         const tt = st ? mmss(st.cur) + ' / ' + mmss(st.dur) : '0:00 / 0:00';
         if (timeEl.textContent !== tt) timeEl.textContent = tt;
@@ -257,6 +257,8 @@
     searchGlass.remove();
     glassObs.disconnect();
     hqReset();
+    mixOff();
+    meltOff();
     soundOff();
     soundStyle.remove();
     visStop();
@@ -272,7 +274,7 @@
     edge.remove();
     rope.remove();
     document.documentElement.classList.remove('am-pos-' + posNow, 'am-in-header', 'am-top-float', 'am-search-open', 'am-dock',
-      'am-side', 'am-side-in', 'am-side-float', 'am-side-full', 'am-side-fallback', 'am-brand-on');
+      'am-side', 'am-side-in', 'am-side-float', 'am-side-full', 'am-side-fallback', 'am-brand-on', 'am-nologo');
     sideEdgeLines(false);
     document.documentElement.classList.remove('am-refract', 'am-easy-track', 'am-show-volpct', 'am-ah');
     refractDefs.remove();

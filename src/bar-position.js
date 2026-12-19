@@ -152,6 +152,9 @@
       color: #fff; white-space: nowrap; vertical-align: middle; font-weight: 700; font-size: calc(var(--am-brand-h) * .82);
       line-height: 1; letter-spacing: -.03em; }
     html.am-brand-on .am-brand { display: inline-flex; }
+    /* "Logo: Hidden": the picture, its link and our name; the menu button beside it stays */
+    html.am-nologo :is(ytmusic-nav-bar, tp-yt-app-drawer) :is(ytmusic-logo, a:has(img.logo), img.logo),
+    html.am-nologo ytmusic-nav-bar :is(.left-content, #left-content) a:has(img), html.am-nologo .am-brand { display: none !important; }
 
     /* the bar's 3-dot menu opens downward (bar at the top): it slides in from above (.am-menu-down, styles.js) */
   `;
@@ -341,7 +344,8 @@
     setVar(gFoot, 'bottom', SIDE_GAP + 'px');
   };
 
-  // Left / right + Full: how far the search must move right to start clear of the logo (0 if it already is). Measured
+  // how far the search moves. Left / right + Full: right, to start clear of the logo (0 if it already is). Logo hidden:
+  // to just after the menu button, into the room the logo left (negative: leftwards; a narrow header's icon stays). Measured
   // without the move on it now (taken back out of its rect), so the value doesn't feed on itself.
   let searchShift = 0;
   const searchClear = nav => {
@@ -352,7 +356,8 @@
     const s = sb.getBoundingClientRect();
     if (!end || !s.width) return searchShift;
     const natural = s.left - (parseFloat(getComputedStyle(sb).translate) || 0);    // the move on it now, whatever it is
-    searchShift = Math.max(0, Math.ceil(end + 16 - natural));
+    const move = Math.ceil(end + 16 - natural);
+    searchShift = settings.brand === 2 && !isMobile() && s.width >= 120 ? move : Math.max(0, move);
     return searchShift;
   };
   // left / right: the rail or the card, and the CSS for the space it needs. Returns that CSS.
@@ -378,12 +383,10 @@
       const space = w + 2 * gap, on = 'html.am-side-full:not(.am-fs)';
       const side = pos === 'left' ? 'left' : 'right';
       // the narrower header: its left part (menu button + logo) keeps its size, and the search is moved right as far
-      // as it needs to start clear of the logo (YTM places it for the full width; searchClear below measures it)
+      // as it needs to start clear of the logo (YTM places it for the full width; placeBar adds searchClear's move)
       css = `${on} :is(ytmusic-nav-bar, #nav-bar-background) { width: calc(100% - ${space}px) !important;
           ${pos === 'left' ? `translate: ${space}px 0 !important;` : ''} }
         ${on} ytmusic-nav-bar > :is(.left-content, #left-content) { flex-shrink: 0 !important; }`;
-      const shift = searchClear(nav);
-      if (shift) css += `\n${on} ytmusic-nav-bar ytmusic-search-box { translate: ${shift}px 0 !important; }`;
       css += `
         ${on} ytmusic-app-layout > :is([slot="content"], #content) { border-${side}: ${space}px solid transparent !important; }
         ${on} ytmusic-player-page { border-${side}: ${space}px solid transparent !important; box-sizing: border-box !important; }`;
@@ -547,18 +550,23 @@
       if (!sideFits()) { sideFallback = innerHeight; placeBar(); return; }   // too short: once more, at the bottom
     }
     else { setClass('am-side-in', false); sideEdgeLines(false); setClass('am-side-float', false); bar.classList.remove('am-rshort', 'am-rshorter'); }
+    if ((side && html.classList.contains('am-side-full')) || (settings.brand === 2 && !isMobile())) {
+      const shift = searchClear(navBar());
+      if (shift) css += `\nhtml:not(.am-fs) ytmusic-nav-bar ytmusic-search-box { translate: ${shift}px 0 !important; }`;
+    } else searchShift = 0;
     if (posStyle.textContent !== css) posStyle.textContent = css;
     if (!railRaf) railSync();                              // left / right: the rail's shape follows it (title-links.js)
   };
   addEventListener('resize', placeBar);
   placeBar();                    // a saved Top position applies at once, not on the first tick
 
-  /* the header's logo (setting "R1ytm logo"): YTM's logo is one picture, its red mark and then "Music". The picture
+  /* the header's logo (setting "Logo"): YTM's logo is one picture, its red mark and then "Music". The picture
      stays, cropped to the mark (a square at its left, at its own size: nothing of it is redrawn or scaled), and our
      "R1ytm" follows it in the same link (a click still goes home), in the page's own font. */
   let brandEl = null, brandH = 24;
   const syncBrand = () => {
-    const on = !!settings.brand;
+    setClass('am-nologo', settings.brand === 2);
+    const on = settings.brand === 1;
     setClass('am-brand-on', on);
     if (!on) return;
     const img = document.querySelector('ytmusic-nav-bar img.logo') ||

@@ -6,6 +6,16 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '1.9999.0', name: '2.0-pre3', date: '2026-12-19', title: 'Crossfade between songs (experimental)', items: [
+      'Crossfade (Sound > Crossfade, off by default): a song fades out while the next one fades in, over 3 to 12 seconds. Pressing next gives a short one. It uses no extra data',
+      'At every song change the new cover slowly fades in through soft circles (or water ripples), and an Album-colored visualiser blends the two songs\' colors (switches in Look)',
+      'The visualiser has its own section in the settings',
+      'Misc > Header > Logo: Music, R1ytm or Hidden. Hidden moves the search into its place',
+      'A glow on the progress line, in the next cover\'s color, shows where the crossfade will start, once it is ready',
+      'While it crossfades, the progress completes and turns into a wave in the album\'s color',
+      'It goes through your equalizer and spatial sound. A song that fades out by itself is left to do so',
+      'Songs that are made to run into each other (live albums, mixes) are crossfaded too: turn it off for those',
+    ] },
     { v: '1.999.0', name: '2.0-pre2', date: '2026-12-17', title: 'Visualiser colours and motion, and a shorter tour', items: [
       'Visualiser motion now uses cava\'s maths and looks the same at any frame rate. New: Frame rate, Monstercat and Waves shapes, and Peaks that fall, fade or bounce',
       'Visualiser colours: your own gradient (2 to 8 colours) or one from the album cover, horizontal or vertical, with a flow speed and a Wave flow that ripples from every jump. Rainbow now moves. Pink is gone',

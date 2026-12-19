@@ -13,7 +13,7 @@
   const soundSources = new WeakMap();                    // video element -> its source node (one per element, for good)
   let soundSrc = null, soundVideo = null;
   let soundHeard = false, soundSilent = 0, soundTime = 0, soundBroken = false;
-  const soundWanted = () => !soundBroken && !!(settings.eqOn || settings.spatialOn || settings.visualiser);
+  const soundWanted = () => !soundBroken && !!(settings.eqOn || settings.spatialOn || settings.visualiser || settings.automix);
 
   // a small room: decaying noise, different on each side (made once, only when the room is first used)
   const roomImpulse = () => {
@@ -37,6 +37,7 @@
     const gain = () => actx.createGain();
     const filter = (type, freq) => { const f = actx.createBiquadFilter(); f.type = type; f.frequency.value = freq; return f; };
     const n = {
+      in: gain(),                                        // the video's sound, and automix.js's copy of the song before
       // equalizer
       pre: gain(), low: filter('lowshelf', 250), mid: filter('peaking', 1000), high: filter('highshelf', 4000),
       // spatial: mid / side width, cross-feed, room
@@ -44,6 +45,7 @@
       merge: actx.createChannelMerger(2), cSplit: actx.createChannelSplitter(2), dl: actx.createDelay(0.01), dr: actx.createDelay(0.01),
       cl: filter('lowpass', 1500), cr: filter('lowpass', 1500), cgl: gain(), cgr: gain(), cMerge: actx.createChannelMerger(2),
       room: actx.createConvolver(), wet: gain(), sOut: gain(),
+      match: actx.createAnalyser(),                      // automix.js: the last moment of the video's sound
       lim: actx.createDynamicsCompressor(), tap: actx.createAnalyser(), vis: actx.createAnalyser(),
     };
     n.vis.fftSize = 2048; n.vis.smoothingTimeConstant = 0.7; n.vis.minDecibels = -85; n.vis.maxDecibels = -20;   // visualiser.js
@@ -52,6 +54,7 @@
     n.dl.delayTime.value = n.dr.delayTime.value = 0.0003;
     n.lim.threshold.value = -1; n.lim.knee.value = 0; n.lim.ratio.value = 20; n.lim.attack.value = 0.003; n.lim.release.value = 0.1;
     n.tap.fftSize = 512;
+    n.match.fftSize = 8192;
     return n;
   };
 
@@ -92,7 +95,9 @@
     for (const k in n) n[k].disconnect();
     soundSrc.disconnect();
     soundSrc.connect(n.tap);                             // only listened to (the silence check below)
-    let out = soundSrc;
+    soundSrc.connect(n.in);
+    soundSrc.connect(n.match);
+    let out = n.in;
     if (eq) { out.connect(n.pre); n.pre.connect(n.low); n.low.connect(n.mid); n.mid.connect(n.high); out = n.high; }
     if (sp) {
       out.connect(n.sIn);
@@ -156,7 +161,7 @@
     if (!actx && !soundWanted()) return;
     const v = video();
     if (v && (v !== soundVideo || actx?.state !== 'running')) applySound();
-    if (!soundSrc || soundHeard || soundBroken || !v || v.paused || v.muted || !v.volume || v.currentTime === soundTime) return;
+    if (!soundSrc || mixing || soundHeard || soundBroken || !v || v.paused || v.muted || !v.volume || v.currentTime === soundTime) return;
     soundTime = v.currentTime;
     const d = new Float32Array(nodes.tap.fftSize);
     nodes.tap.getFloatTimeDomainData(d);
@@ -166,7 +171,7 @@
     wireSound();
     console.warn('[am-bar] sound: the graph hears only silence');
     toast("Sound effects can't read this audio. Reload the page to get the sound back", { label: 'Reload', run: () => location.reload() });
-    settings.eqOn = settings.spatialOn = settings.visualiser = 0;      // off after the reload
+    settings.eqOn = settings.spatialOn = settings.visualiser = settings.automix = 0;      // off after the reload
     saveSettings();
   };
   const soundOff = () => {                               // amOff(): straight through (the routing itself stays)

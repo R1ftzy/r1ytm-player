@@ -74,6 +74,7 @@
   };
   // YTM's logo at the top left (the "R1ytm logo" setting changes it): its link, with our name in it when on
   const tourLogo = () => {
+    if (settings.brand === 2) return null;               // hidden: nothing to point at
     const img = document.querySelector('ytmusic-nav-bar img.logo') || document.querySelector('ytmusic-nav-bar :is(.left-content, #left-content) a img');
     return img && (img.closest('a') || img);
   };
@@ -195,30 +196,31 @@
     // the visualiser in parts of a few rows each, side by side in the settings: each part fits on screen
     { id: 'visualiser', since: '2.0.0', ch: 'Visualiser', title: 'Visualiser',
       text: 'The music dances out of the bar. Pick a style.',
-      set: { cat: 'Look', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
+      set: { cat: 'Visualiser', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
       try: { text: 'Turn it on', done: () => !!settings.visualiser } },
     { id: 'visualiser-color', since: '2.0.0', ch: 'Visualiser', title: 'Its colors',
       text: "White, the cover's colors, a rainbow, your own gradient or glass.",
-      set: { cat: 'Look', rows: ['Color', 'Custom color', 'Gradient colors', 'Album colors'] }, also: () => [bar] },
+      set: { cat: 'Visualiser', rows: ['Color', 'Custom color', 'Gradient colors', 'Album colors'] }, also: () => [bar] },
     { id: 'visualiser-flow', since: '2.0.0', ch: 'Visualiser', title: 'Colors on the move',
       text: 'A gradient can flow along the bars or up them. Wave sends a ripple out from every jump.',
-      set: { cat: 'Look', rows: ['Gradient direction', 'Flow', 'Flow speed'] }, also: () => [bar] },
+      set: { cat: 'Visualiser', rows: ['Gradient direction', 'Flow', 'Flow speed'] }, also: () => [bar] },
     { id: 'visualiser-size', since: '2.0.0', ch: 'Visualiser', title: 'Its size',
       text: 'How many bars, how wide, how tall, how see-through.',
-      set: { cat: 'Look', rows: ['Count', 'Width', 'Height', 'Opacity'] }, also: () => [bar] },
+      set: { cat: 'Visualiser', rows: ['Count', 'Width', 'Height', 'Opacity'] }, also: () => [bar] },
     { id: 'visualiser-feel', since: '2.0.0', ch: 'Visualiser', title: 'Its shape',
       text: 'From the middle out, soft ends, a glow.',
-      set: { cat: 'Look', rows: ['From the middle', 'Pin the ends', 'Glow'] }, also: () => [bar] },
+      set: { cat: 'Visualiser', rows: ['From the middle', 'Pin the ends', 'Glow'] }, also: () => [bar] },
     { id: 'visualiser-motion', since: '2.0.0', ch: 'Visualiser', title: 'How it moves',
       text: "cava's smooth motion, Monstercat hills, and peaks that fall, fade or bounce.",
-      set: { cat: 'Look', rows: ['Smoothing', 'Shape', 'Peaks', 'Peak gravity', 'Frame rate'] }, also: () => [bar] },
+      set: { cat: 'Visualiser', rows: ['Smoothing', 'Shape', 'Peaks', 'Peak gravity', 'Frame rate'] }, also: () => [bar] },
 
     { id: 'presets', basic: true, since: '1.9.5', ch: 'Look', title: 'One-click looks',
       text: 'Try one. You can always come back.',
       set: { cat: 'Look', sub: 'Presets' }, also: () => [bar] },
-    { id: 'art', since: '1.9.5', ch: 'Look', title: 'Art and motion',
+    { id: 'art', since: '2.0.0', ch: 'Look', title: 'Art and motion',
       text: 'Sharper art, a glow from the cover, and how fast things move.',
-      set: { cat: 'Look', rows: ['High-quality art', 'Art circle', 'Animations', 'Animation speed'] } },
+      set: { cat: 'Look', rows: ['High-quality art', 'Art circle', 'Ripple covers between songs', 'Water ripple (instead of soft circles)', 'Animations',
+        'Animation speed'] } },
     { id: 'font', since: '1.5.0', ch: 'Look', title: 'Your font',
       text: 'From your device, Google Fonts or a file.',
       set: { cat: 'Font' }, also: () => [bar] },
@@ -262,6 +264,11 @@
       text: 'From 0.5× to 2×. Keep pitch off for nightcore.',
       set: { cat: 'Sound', rows: ['Speed', 'Keep pitch'] } },
 
+    { id: 'crossfade', since: '2.0.0', ch: 'Sound', title: 'Crossfade',
+      text: 'One song fades into the next. A glow on the progress line shows where it starts. Experimental.',
+      set: { cat: 'Sound', sub: 'Crossfade (experimental)' }, also: () => [bar],
+      try: { text: 'Turn it on', done: () => !!settings.automix } },
+
     { id: 'ai-songs', since: '2.0.0', ch: 'AI songs', title: 'AI songs',
       text: 'Mark them, skip them or hide them.',
       set: { cat: 'AI songs' } },
@@ -291,10 +298,10 @@
     { id: 'backup', since: '1.9.3', ch: 'More', title: 'Back up',
       text: 'Your whole setup in one file.',
       set: { cat: 'Misc', rows: ['Export settings', 'Import settings'] } },
-    { id: 'logo', since: '1.9.1', ch: 'More', title: 'The R1ytm logo',
-      text: 'Puts R1ytm next to the Music mark, top left.',
+    { id: 'logo', since: '2.0.0', ch: 'More', title: 'The logo',
+      text: 'Music, R1ytm, or hidden, so the search moves over.',
       when: () => !isMobile(),
-      set: { cat: 'Misc', rows: ['R1ytm logo'] }, also: () => [tourLogo()].filter(Boolean) },
+      set: { cat: 'Misc', rows: ['Logo'] }, also: () => [tourLogo()].filter(Boolean) },
     { id: 'extras', since: '1.9.1', ch: 'More', title: 'Small extras',
       text: 'Vinyl, a spinning record. Pop, a player page that grows out of the bar.',
       when: () => !isMobile(),
@@ -489,7 +496,7 @@
     const page = tour.pages[tour.i], s = page.step;
     if (!s || isMobile()) return [null];
     if (s.whole) return [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight, k: 0 }];
-    let main = null;
+    let main = null, edge = null;                      // edge: the settings' scroll box; its highlight stays inside
     if (s.set) {
       if (tour.found && setEl) {
         const nodes = tourSheetNodes(s.set);
@@ -499,12 +506,16 @@
         let dy = 0;
         if (goal && goal.box === box && Math.abs(box.scrollTop - goal.to) > 1 && !tour.userScrolled) dy = box.scrollTop - goal.to;
         else tour.scrollGoal = null;
-        main = tourRect(nodes, box && box.getBoundingClientRect(), dy);
+        edge = box && box.getBoundingClientRect();
+        main = tourRect(nodes, edge, dy);
       }
     } else if (s.target) main = tourRect(s.target());
     const isBar = s.target && !s.set && (s.target()[0] === bar || bar.contains(s.target()[0] || null));
     // settings rows sit 14 px inside their card: the ring goes just past the card's edge, with room above and below
     main = s.set ? tourPad(main, 16, 10) : tourPad(main);
+    // a whole page of the settings fills its box: the padding (and the ring's glow) must not spill over the panel
+    if (main && edge) Object.assign(main, { left: Math.max(main.left, edge.left + 5), top: Math.max(main.top, edge.top + 5),
+      right: Math.min(main.right, edge.right - 5), bottom: Math.min(main.bottom, edge.bottom - 5) });
     const out = [main && Object.assign(main, { k: isBar && formNow === 'rail' || s.target && s.target()[0] === bar ? 26 : 14 })];
     if (s.also && !tourIdle()) for (const n of s.also()) {
       const r = tourPad(tourRect([n]));
@@ -752,7 +763,9 @@
       const c = TOUR_CHAPTERS[ch] || { color: '#555', w: 1, h: 1 };
       const mine = steps.filter(p => p.ch === ch), k = mine.length, left = mine.filter(p => !done.has(p.step.id)).length, all = !left;
       const t = tile(ch, all ? 'Done' : left < k ? left + ' of ' + k + ' left' : k + (k === 1 ? ' step' : ' steps'), all ? 'am-tour-tdone' : '', c.color, partial ? 1 : c.w, c.h, c.icon,
-        () => tourRun(ix(p => p.ch === ch)));
+        // on from where Start (or an earlier visit) got to: only what has not been shown; a finished part runs again.
+        // ('play' goes before the bar's steps: seen, too, once they are)
+        () => tourRun(ix(p => p.ch === ch && (all || (!done.has(p.step.id) && !(p.step.id === 'play' && done.has('bar')))))));
       if (all) tourIcon(t, 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z', 'am-tour-tcheck');
       else if (mine.some(p => p.isNew)) el('span', 'am-tour-tnew', t).textContent = 'New';
     }
@@ -769,6 +782,7 @@
     el('span', null, hide).textContent = "Don't show this again";
     const showHide = () => { const on = store.get(TOUR_HIDE_KEY, '') === '1'; hide.setAttribute('aria-checked', String(on)); hide.classList.toggle('am-on', on); };
     showHide();
+    if (partial) tourButton(foot, 'All changes', 'am-tour-link', () => { endTour('later'); openChangelog('all'); });
     tourButton(foot, 'Later', 'am-tour-link', () => endTour('later')).title = 'Remind me on the next page load';
     tourButton(foot, 'Close', 'am-tour-link', () => endTour('skip'));
     if (!isMobile()) tourKeyHint(foot, [['← ↑ ↓ →', 'pick a tile'], ['Enter', 'open it']]);
@@ -840,6 +854,8 @@
   };
 
   // from: undefined = every step; a version = as an update from it would show; list = just these steps
+  // Settings > Misc > What's new (and its shortcut): the tour's page of what 2.0 added; the written list is linked from it
+  const openWhatsNew = () => startTour(undefined, tourValid().filter(s => cmpV(s.since, TOUR_FIRST) >= 0));
   const startTour = (from, list) => {
     if (zenEl || isFullscreen()) return;
     endTour('later');

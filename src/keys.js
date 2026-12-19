@@ -77,7 +77,7 @@
     { id: 'showBar', label: 'Show the bar (auto-hide)', def: 'Alt+Shift+KeyH', run: () => revealBar(3000) },
     { id: 'copyLink', label: 'Copy link to this song', def: 'Alt+Shift+KeyC', run: () => copyNowLink() },
     { id: 'settings', label: 'Open the settings', def: 'Alt+Shift+KeyS', run: () => openSettings() },
-    { id: 'whatsNew', label: "What's new", def: '', run: () => openChangelog('all') },
+    { id: 'whatsNew', label: "What's new", def: '', run: () => openWhatsNew() },
   ];
   const keys = (() => { try { return JSON.parse(store.get('am-keys', '{}')) || {}; } catch { return {}; } })();
   const keyOf = a => typeof keys[a.id] === 'string' ? keys[a.id] : a.def;

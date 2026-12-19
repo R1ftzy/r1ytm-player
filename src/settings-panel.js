@@ -42,6 +42,10 @@
     // page (themes.js), so no group here
     { key: 'anim', type: 'toggle', label: 'Animations', min: 0, max: 1, def: 1 },
     { key: 'animSpeed', min: 50, max: 300, def: 100 },
+    // at a song change (cover-melt.js, visualiser.js): shown on the Look page (themes.js)
+    { key: 'coverMelt', min: 0, max: 1, def: 1 },
+    { key: 'coverWater', min: 0, max: 1, def: 0 },
+    { key: 'visBlend', min: 0, max: 1, def: 1 },
     // audio.js: the equalizer's pad and spatial sound, shown on the Sound page (no group here). change: import / reset
     { key: 'eqOn', min: 0, max: 1, def: 0, change: () => applySound() },
     { key: 'eqX', min: -5, max: 5, def: 0, change: () => applySound() },
@@ -54,63 +58,67 @@
     { key: 'aiMode', min: 0, max: 3, def: 1, change: () => { aiNowKey = ''; aiScanAll(); aiLoadLists(); } },
     { key: 'aiListMusic', min: 0, max: 1, def: 1, change: () => { aiScanAll(); aiLoadLists(); } },
     { key: 'aiListAis', min: 0, max: 1, def: 0, change: () => { aiScanAll(); aiLoadLists(); } },
-    // visualiser.js: shown on the Look page (after Animations); its look changes at once (visRedo)
-    { group: 'Look', sub: 'Visualiser', key: 'visualiser', type: 'toggle', label: 'Visualiser', min: 0, max: 1, def: 0,
+    // visualiser.js: its own section; its look changes at once (visRedo)
+    { group: 'Visualiser', key: 'visualiser', type: 'toggle', label: 'Visualiser', min: 0, max: 1, def: 0,
       change: () => { applySound(); syncVis(); } },
-    { group: 'Look', sub: 'Visualiser', key: 'visPlayerOnly', type: 'toggle', label: 'Only on the player page', min: 0, max: 1, def: 0,
+    { group: 'Visualiser', key: 'visPlayerOnly', type: 'toggle', label: 'Only on the player page', min: 0, max: 1, def: 0,
       dep: 'visualiser', change: () => syncVis() },
-    { group: 'Look', sub: 'Visualiser', key: 'visStyle', type: 'choice', label: 'Style',
+    { group: 'Visualiser', key: 'visStyle', type: 'choice', label: 'Style',
       options: [['Bars', 0], ['Line', 1], ['Dots', 2], ['Matrix', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visColor', type: 'choice', label: 'Color',
+    { group: 'Visualiser', key: 'visColor', type: 'choice', label: 'Color',
       options: [['White', 0], ['Album', 1], ['Rainbow', 2], ['Gradient', 6], ['Custom', 4], ['Glass', 5]], min: 0, max: 6, def: 0, dep: 'visualiser',
       change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visCustom', type: 'color', label: 'Custom color', min: 0, max: 0xffffff, def: 0x22e06b,
+    { group: 'Visualiser', key: 'visCustom', type: 'color', label: 'Custom color', min: 0, max: 0xffffff, def: 0x22e06b,
       dep: () => !!settings.visualiser && settings.visColor === 4 },
     // Gradient: 2 to 8 colors (visGradN), kept as visG0..visG7 (the 'colors' row shows the first visGradN of them)
-    { group: 'Look', sub: 'Visualiser', key: 'visGradN', type: 'colors', label: 'Gradient colors', min: 2, max: 8, def: 3,
+    { group: 'Visualiser', key: 'visGradN', type: 'colors', label: 'Gradient colors', min: 2, max: 8, def: 3,
       keys: ['visG0', 'visG1', 'visG2', 'visG3', 'visG4', 'visG5', 'visG6', 'visG7'],
       dep: () => !!settings.visualiser && settings.visColor === 6, change: () => visRedo() },
     ...[0xfa2d48, 0xff9f0a, 0x5e5ce6, 0x30d158, 0x64d2ff, 0xbf5af2, 0xffd60a, 0xffffff].map((def, i) =>
       ({ key: 'visG' + i, min: 0, max: 0xffffff, def })),
-    { group: 'Look', sub: 'Visualiser', key: 'visArtN', label: 'Album colors', min: 1, max: 5, step: 1, def: 3, unit: '',
+    { group: 'Visualiser', key: 'visArtN', label: 'Album colors', min: 1, max: 5, step: 1, def: 3, unit: '',
       dep: () => !!settings.visualiser && settings.visColor === 1, change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visGradDir', type: 'choice', label: 'Gradient direction',
+    { group: 'Visualiser', key: 'visGradDir', type: 'choice', label: 'Gradient direction',
       options: [['Horizontal', 0], ['Vertical', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visFlowMode', type: 'choice', label: 'Flow',
+    { group: 'Visualiser', key: 'visFlowMode', type: 'choice', label: 'Flow',
       options: [['Steady', 0], ['Wave', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visFlow', label: 'Flow speed', min: 0, max: 10, step: 0.5, def: 3, unit: '',
+    { group: 'Visualiser', key: 'visFlow', label: 'Flow speed', min: 0, max: 10, step: 0.5, def: 3, unit: '',
       fmt: v => +v ? (+v).toFixed(1) : 'Still', dep: () => visGradOn() },
-    { group: 'Look', sub: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser' },
+    { group: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser' },
     // its most follows Count (lim): wider than a slot, the bars would overlap
-    { group: 'Look', sub: 'Visualiser', key: 'visWidth', label: 'Width', min: 1, max: 40, step: 1, def: 10, unit: 'px',
+    { group: 'Visualiser', key: 'visWidth', label: 'Width', min: 1, max: 40, step: 1, def: 10, unit: 'px',
       lim: () => visWidthMax(), dep: () => !!settings.visualiser && settings.visStyle !== 1 },
-    { group: 'Look', sub: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 80, unit: 'px', dep: 'visualiser',
+    { group: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 80, unit: 'px', dep: 'visualiser',
       change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visOpacity', label: 'Opacity', min: 15, max: 100, step: 5, def: 100, unit: '%',
+    { group: 'Visualiser', key: 'visOpacity', label: 'Opacity', min: 15, max: 100, step: 5, def: 100, unit: '%',
       dep: () => !!settings.visualiser && settings.visColor !== 5 },
-    { group: 'Look', sub: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
+    { group: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
       change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visPin', type: 'toggle', label: 'Pin the ends', min: 0, max: 1, def: 1, dep: 'visualiser' },
-    { group: 'Look', sub: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
+    { group: 'Visualiser', key: 'visPin', type: 'toggle', label: 'Pin the ends', min: 0, max: 1, def: 1, dep: 'visualiser' },
+    { group: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
       change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 80, unit: '%', dep: 'visualiser' },
-    { group: 'Look', sub: 'Visualiser', key: 'visShape', type: 'choice', label: 'Shape',
+    { group: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 80, unit: '%', dep: 'visualiser' },
+    { group: 'Visualiser', key: 'visShape', type: 'choice', label: 'Shape',
       options: [['None', 0], ['Monstercat', 1], ['Waves', 2]], min: 0, max: 2, def: 0, dep: 'visualiser',
       change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visPeaks', type: 'choice', label: 'Peaks',
+    { group: 'Visualiser', key: 'visPeaks', type: 'choice', label: 'Peaks',
       options: [['Off', 0], ['Fall', 1], ['Fade', 2], ['Bounce', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visGravity', label: 'Peak gravity', min: 1, max: 10, step: 0.2, def: 3.8, unit: '',
+    { group: 'Visualiser', key: 'visGravity', label: 'Peak gravity', min: 1, max: 10, step: 0.2, def: 3.8, unit: '',
       fmt: v => (+v).toFixed(1), dep: () => !!settings.visualiser && (settings.visPeaks === 1 || settings.visPeaks === 3) },
-    { group: 'Look', sub: 'Visualiser', key: 'visFps', type: 'choice', label: 'Frame rate',
+    { group: 'Visualiser', key: 'visFps', type: 'choice', label: 'Frame rate',
       options: [['30', 30], ['60', 60], ['120', 120], ['Screen', 0]], min: 0, max: 120, def: 60, dep: 'visualiser' },
     // playback speed (syncSpeed below). Kept in % so the steps stay whole numbers; shown as 1.25×
     { group: 'Sound', sub: 'Speed', key: 'speed', label: 'Speed', min: 50, max: 200, step: 1, def: 100, unit: '%',
       fmt: v => fmtSpeed(v / 100) },
     { group: 'Sound', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1 },
+    // automix.js
+    { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automix', type: 'toggle', label: 'Crossfade between songs', min: 0, max: 1, def: 0,
+      change: () => { applySound(); if (!settings.automix) mixing?.stop(); else if (!mixTracks.length) toast('Crossfade starts with the next song that loads'); } },
+    { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automixLen', label: 'Length', min: 3, max: 12, step: 1, def: 8, unit: ' s', dep: 'automix' },
     // Misc, the last category of the panel (see LATE_GROUPS): YouTube Music's header, updates, experimental features.
     // Its cards show in this order (order of first appearance).
-    { group: 'Misc', sub: 'Header', key: 'brand', type: 'toggle', label: 'R1ytm logo', min: 0, max: 1, def: 0,
-      change: () => syncBrand() },
+    { group: 'Misc', sub: 'Header', key: 'brand', type: 'choice', label: 'Logo', options: [['Music', 0], ['R1ytm', 1], ['Hidden', 2]],
+      min: 0, max: 2, def: 0, change: () => { syncBrand(); placeBar(); } },    // bar-position.js; hidden: the search takes its place
     // changelog.js: the "What's new" popup after an update. An 'action' row is a button, it has no value of its own
     { group: 'Misc', sub: 'Updates', key: 'whatsNew', type: 'toggle', label: "Show what's new after an update", min: 0, max: 1, def: 1 },
     // tour.js: the feature tour, after an update and on request
@@ -118,7 +126,7 @@
     { group: 'Misc', sub: 'Updates', key: 'tourOpen', type: 'action', label: 'Take the tour', button: 'Start', min: 0, max: 0, def: 0,
       run: () => startTour() },
     { group: 'Misc', sub: 'Updates', key: 'whatsNewOpen', type: 'action', label: "What's new", button: 'Open',
-      min: 0, max: 0, def: 0, run: () => openChangelog('all') },
+      min: 0, max: 0, def: 0, run: () => openWhatsNew() },
     // title-links.js: the volume control (shown in Bar & menus, after Behavior)
     { group: 'Bar & menus', sub: 'Volume', key: 'volPct', type: 'toggle', label: 'Show volume %', min: 0, max: 1, def: 0 },
     { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0 },
@@ -184,7 +192,7 @@
   // A row's group is its category (a page in the Modern layout); sub splits a category into cards with a small
   // heading. Rows are gathered by group and sub wherever they are in the list, so order only matters inside a card.
   const LATE_GROUPS = ['Zen', 'Misc'];
-  const OWN_GROUPS = ['Sound', 'Look'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
+  const OWN_GROUPS = ['Sound', 'Visualiser'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
   // Better Lyrics (a separate extension) adds its stylesheet links and an empty overlay div to the page on load,
   // whether or not lyrics are shown. Its own scripts are in an isolated world, so the page is all we can see.
   const hasBetterLyrics = () => !!document.querySelector('link[id^="blyrics-style-"], #blyrics-ad-overlay, #blyrics-wrapper');
@@ -596,8 +604,8 @@
     addGroups(SETTINGS.filter(s => s.group === 'Sound'), true);    // then speed and the prompts
     buildAiSettings(p);                            // AI songs (ai.js)
     buildThemeSettings(p);                         // Look: presets, art, animations (themes.js)
-    addGroups(SETTINGS.filter(s => s.group === 'Look'), true);     // then the visualiser
     const lookRefresh = buildLookSettings(p);      // Font + Background groups
+    addGroups(SETTINGS.filter(s => s.group === 'Visualiser'));      // its own section
     const keysRefresh = buildKeySettings(p);       // Shortcuts (keys.js)
     addGroups(SETTINGS.filter(s => LATE_GROUPS.includes(s.group)));
     showDeps();

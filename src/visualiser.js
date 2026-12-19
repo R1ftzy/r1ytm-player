@@ -63,8 +63,21 @@
     (settings.visColor === 2 || settings.visColor === 6 || (settings.visColor === 1 && settings.visArtN > 1));
   const visHex = n => [n >> 16 & 255, n >> 8 & 255, n & 255];
   // the gradient's colors ('rainbow', or [[r, g, b]]), or null for one plain color
+  const VIS_BLEND_MS = 2500;
+  let visBlend = null;                                   // { from, to: two colors each, t0, ms } while they blend
+  const visTwo = c => [c[0], c[1] || c[0].map(v => v + (255 - v) * 0.5 | 0)];
+  // one loop of four colors: the new pair comes in first, then the old pair gives way to it
+  const visBlendPalette = () => {
+    if (!visBlend) return null;
+    const { from, to, t0, ms } = visBlend, k = (performance.now() - t0) / ms;
+    if (k >= 1 || settings.visColor !== 1 || !settings.visBlend) { visBlend = null; visGradKey = ''; return null; }
+    const lerp = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u | 0), inK = Math.min(1, k / 0.3), outK = Math.max(0, (k - 0.7) / 0.3);
+    return [0, 1].map(i => lerp(from[i], to[i], outK)).concat([0, 1].map(i => lerp(from[i], to[i], inK)));
+  };
   const visPalette = () => {
     const c = settings.visColor;
+    const both = visBlendPalette();                      // two songs' colors, at a song change
+    if (both) return both;
     if (c === 2) return 'rainbow';
     if (c === 6) return Array.from({ length: settings.visGradN || 3 }, (_, i) => visHex(settings['visG' + i] | 0));
     if (c === 1 && visArt && settings.visArtN > 1) return visArt.slice(0, settings.visArtN);
@@ -79,7 +92,7 @@
   };
   // how much of the loop shows across the bars: a still gradient runs first color to last (no way back), a moving one
   // the whole loop
-  const visSpan = pal => +settings.visFlow || settings.visFlowMode === 1 ? 1 : pal === 'rainbow' ? 300 / 360 : (pal.length - 1) / pal.length;
+  const visSpan = pal => +settings.visFlow || settings.visFlowMode === 1 || visBlend ? 1 : pal === 'rainbow' ? 300 / 360 : (pal.length - 1) / pal.length;
   // the fill from p0 (t = 0) to p1, in the space g draws in now; mirror: from the middle out to both ends
   const visGrad = (g, pal, p0, p1, mirror) => {
     const wave = visWaving(), gr = g.createLinearGradient(p0[0], p0[1], p1[0], p1[1]), span = visSpan(pal), S = wave ? 48 : 32;
@@ -127,14 +140,11 @@
   // the cover's main colors, for Color: Album. Read from a small copy of the art (the art hosts allow it): its pixels
   // in 12 hue groups and one of grays, the most colorful counting most; the biggest groups, each made light enough to
   // see on a dark page. Only when the cover changes
-  const visArtColor = () => {
-    const src = !bar.classList.contains('am-idle') && art.src;
-    if (!src || src === visArtSrc) return;
-    visArtSrc = src;
+  // the colors of the image at src, most first ([[r, g, b]]), or null when it can't be read (also used by automix.js)
+  const coverColors = (src, done) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      if (visArtSrc !== src) return;
       try {
         const c = document.createElement('canvas');
         c.width = c.height = 32;
@@ -153,15 +163,29 @@
           o[0] += r * k; o[1] += gr * k; o[2] += b * k; o[3] += k;
         }
         const total = bk.reduce((a, o) => a + o[3], 0);
-        visArt = bk.filter(o => o[3] > total * 0.04).sort((a, b) => b[3] - a[3]).map(o => {
+        done(bk.filter(o => o[3] > total * 0.04).sort((a, b) => b[3] - a[3]).map(o => {
           const rgb = o.slice(0, 3).map(x => x / o[3]), lift = 220 / Math.max(1, ...rgb);
           return rgb.map(x => Math.min(255, x * lift) | 0);
-        });
-        visGradKey = '';
-      } catch { visArt = null; }
+        }));
+      } catch { done(null); }
     };
-    img.onerror = () => { if (visArtSrc === src) visArt = null; };
+    img.onerror = () => done(null);
     img.src = src;
+  };
+  const visArtColor = () => {
+    const src = !bar.classList.contains('am-idle') && art.src;
+    if (!src || src === visArtSrc) return;
+    visArtSrc = src;
+    coverColors(src, colors => {
+      if (visArtSrc !== src) return;
+      // Look > Blend visualiser colors: from the last cover's to this one's, over the crossfade when there is one
+      if (settings.visBlend && visArt && colors && settings.visColor === 1) {
+        const ms = mixUi ? Math.max(VIS_BLEND_MS, mixUi.endAt - performance.now()) : VIS_BLEND_MS;
+        visBlend = { from: visTwo(visArt), to: visTwo(colors), t0: performance.now(), ms };
+      }
+      visArt = colors;
+      visGradKey = '';
+    });
   };
 
   // under the bar and everything that grows out of it (the rail's tape, the peek): one below the lowest of them
@@ -355,7 +379,9 @@
       g.globalAlpha = a0;
     };
     const pal = visPalette(), flow = +settings.visFlow || 0, vert = settings.visGradDir === 1;
-    if (pal && flow) visPhase = (visPhase + flow * 0.04 * dt) % 1;      // Flow speed 1: once round in 25 s
+    // Flow speed 1: once round in 25 s. While two songs' colors blend it runs faster (in step with a crossfade's wave)
+    const rush = visBlend && settings.visColor === 1 ? Math.max(flow * 0.1, MIX_WAVE_SPEED * 1.5 / Math.max(1, len)) : 0;
+    if (pal && (flow || rush)) visPhase = (visPhase + (rush || flow * 0.04) * dt) % 1;
     const gEnds = vert ? [[0, depth], [0, 0]] : [[0, 0], [len, 0]], gMirror = !vert && !!settings.visMirror;
     if (pal && settings.visFlowMode === 1) {
       // Wave: the ripples age; a new one from the bar that jumped the most this frame, if it jumped fast enough (in
@@ -384,7 +410,7 @@
     let glowColor = color;
     if (pal) {
       // a still one is kept until something changes; a moving one is made again each frame (33 stops: cheap)
-      const gk = flow || visWaving() ? '' : [JSON.stringify(pal), len, depth, vert, gMirror].join('/');
+      const gk = flow || visBlend || visWaving() ? '' : [JSON.stringify(pal), len, depth, vert, gMirror].join('/');
       if (!gk || gk !== visGradKey || !visGradFill) { visGradFill = visGrad(g, pal, gEnds[0], gEnds[1], gMirror); visGradKey = gk; }
       color = visGradFill;
       glowColor = visMix(pal, visSpan(pal) / 2 - visPhase);

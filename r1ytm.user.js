@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         r1ytm
 // @namespace    r1ytm
-// @version      1.999.0
+// @version      1.9999.0
 // @description  A floating, Apple Music-style control bar for YouTube Music.
 // @match        https://music.youtube.com/*
 // @grant        none
@@ -14,8 +14,8 @@
 // Injected on https://music.youtube.com/* only.
 (() => {
   'use strict';
-  const VERSION = '1.999.0';
-  const VERSION_NAME = '2.0-pre2';
+  const VERSION = '1.9999.0';
+  const VERSION_NAME = '2.0-pre3';
 
   /* ---------- settings ---------- */
   const PLAYER_PAGE_BAR_SPACE = '88px';          // space the player page keeps free for the bar until it's measured (follows the bar size)
@@ -2204,6 +2204,10 @@
     // page (themes.js), so no group here
     { key: 'anim', type: 'toggle', label: 'Animations', min: 0, max: 1, def: 1 },
     { key: 'animSpeed', min: 50, max: 300, def: 100 },
+    // at a song change (cover-melt.js, visualiser.js): shown on the Look page (themes.js)
+    { key: 'coverMelt', min: 0, max: 1, def: 1 },
+    { key: 'coverWater', min: 0, max: 1, def: 0 },
+    { key: 'visBlend', min: 0, max: 1, def: 1 },
     // audio.js: the equalizer's pad and spatial sound, shown on the Sound page (no group here). change: import / reset
     { key: 'eqOn', min: 0, max: 1, def: 0, change: () => applySound() },
     { key: 'eqX', min: -5, max: 5, def: 0, change: () => applySound() },
@@ -2216,63 +2220,67 @@
     { key: 'aiMode', min: 0, max: 3, def: 1, change: () => { aiNowKey = ''; aiScanAll(); aiLoadLists(); } },
     { key: 'aiListMusic', min: 0, max: 1, def: 1, change: () => { aiScanAll(); aiLoadLists(); } },
     { key: 'aiListAis', min: 0, max: 1, def: 0, change: () => { aiScanAll(); aiLoadLists(); } },
-    // visualiser.js: shown on the Look page (after Animations); its look changes at once (visRedo)
-    { group: 'Look', sub: 'Visualiser', key: 'visualiser', type: 'toggle', label: 'Visualiser', min: 0, max: 1, def: 0,
+    // visualiser.js: its own section; its look changes at once (visRedo)
+    { group: 'Visualiser', key: 'visualiser', type: 'toggle', label: 'Visualiser', min: 0, max: 1, def: 0,
       change: () => { applySound(); syncVis(); } },
-    { group: 'Look', sub: 'Visualiser', key: 'visPlayerOnly', type: 'toggle', label: 'Only on the player page', min: 0, max: 1, def: 0,
+    { group: 'Visualiser', key: 'visPlayerOnly', type: 'toggle', label: 'Only on the player page', min: 0, max: 1, def: 0,
       dep: 'visualiser', change: () => syncVis() },
-    { group: 'Look', sub: 'Visualiser', key: 'visStyle', type: 'choice', label: 'Style',
+    { group: 'Visualiser', key: 'visStyle', type: 'choice', label: 'Style',
       options: [['Bars', 0], ['Line', 1], ['Dots', 2], ['Matrix', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visColor', type: 'choice', label: 'Color',
+    { group: 'Visualiser', key: 'visColor', type: 'choice', label: 'Color',
       options: [['White', 0], ['Album', 1], ['Rainbow', 2], ['Gradient', 6], ['Custom', 4], ['Glass', 5]], min: 0, max: 6, def: 0, dep: 'visualiser',
       change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visCustom', type: 'color', label: 'Custom color', min: 0, max: 0xffffff, def: 0x22e06b,
+    { group: 'Visualiser', key: 'visCustom', type: 'color', label: 'Custom color', min: 0, max: 0xffffff, def: 0x22e06b,
       dep: () => !!settings.visualiser && settings.visColor === 4 },
     // Gradient: 2 to 8 colors (visGradN), kept as visG0..visG7 (the 'colors' row shows the first visGradN of them)
-    { group: 'Look', sub: 'Visualiser', key: 'visGradN', type: 'colors', label: 'Gradient colors', min: 2, max: 8, def: 3,
+    { group: 'Visualiser', key: 'visGradN', type: 'colors', label: 'Gradient colors', min: 2, max: 8, def: 3,
       keys: ['visG0', 'visG1', 'visG2', 'visG3', 'visG4', 'visG5', 'visG6', 'visG7'],
       dep: () => !!settings.visualiser && settings.visColor === 6, change: () => visRedo() },
     ...[0xfa2d48, 0xff9f0a, 0x5e5ce6, 0x30d158, 0x64d2ff, 0xbf5af2, 0xffd60a, 0xffffff].map((def, i) =>
       ({ key: 'visG' + i, min: 0, max: 0xffffff, def })),
-    { group: 'Look', sub: 'Visualiser', key: 'visArtN', label: 'Album colors', min: 1, max: 5, step: 1, def: 3, unit: '',
+    { group: 'Visualiser', key: 'visArtN', label: 'Album colors', min: 1, max: 5, step: 1, def: 3, unit: '',
       dep: () => !!settings.visualiser && settings.visColor === 1, change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visGradDir', type: 'choice', label: 'Gradient direction',
+    { group: 'Visualiser', key: 'visGradDir', type: 'choice', label: 'Gradient direction',
       options: [['Horizontal', 0], ['Vertical', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visFlowMode', type: 'choice', label: 'Flow',
+    { group: 'Visualiser', key: 'visFlowMode', type: 'choice', label: 'Flow',
       options: [['Steady', 0], ['Wave', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visFlow', label: 'Flow speed', min: 0, max: 10, step: 0.5, def: 3, unit: '',
+    { group: 'Visualiser', key: 'visFlow', label: 'Flow speed', min: 0, max: 10, step: 0.5, def: 3, unit: '',
       fmt: v => +v ? (+v).toFixed(1) : 'Still', dep: () => visGradOn() },
-    { group: 'Look', sub: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser' },
+    { group: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser' },
     // its most follows Count (lim): wider than a slot, the bars would overlap
-    { group: 'Look', sub: 'Visualiser', key: 'visWidth', label: 'Width', min: 1, max: 40, step: 1, def: 10, unit: 'px',
+    { group: 'Visualiser', key: 'visWidth', label: 'Width', min: 1, max: 40, step: 1, def: 10, unit: 'px',
       lim: () => visWidthMax(), dep: () => !!settings.visualiser && settings.visStyle !== 1 },
-    { group: 'Look', sub: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 80, unit: 'px', dep: 'visualiser',
+    { group: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 80, unit: 'px', dep: 'visualiser',
       change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visOpacity', label: 'Opacity', min: 15, max: 100, step: 5, def: 100, unit: '%',
+    { group: 'Visualiser', key: 'visOpacity', label: 'Opacity', min: 15, max: 100, step: 5, def: 100, unit: '%',
       dep: () => !!settings.visualiser && settings.visColor !== 5 },
-    { group: 'Look', sub: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
+    { group: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
       change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visPin', type: 'toggle', label: 'Pin the ends', min: 0, max: 1, def: 1, dep: 'visualiser' },
-    { group: 'Look', sub: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
+    { group: 'Visualiser', key: 'visPin', type: 'toggle', label: 'Pin the ends', min: 0, max: 1, def: 1, dep: 'visualiser' },
+    { group: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
       change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 80, unit: '%', dep: 'visualiser' },
-    { group: 'Look', sub: 'Visualiser', key: 'visShape', type: 'choice', label: 'Shape',
+    { group: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 80, unit: '%', dep: 'visualiser' },
+    { group: 'Visualiser', key: 'visShape', type: 'choice', label: 'Shape',
       options: [['None', 0], ['Monstercat', 1], ['Waves', 2]], min: 0, max: 2, def: 0, dep: 'visualiser',
       change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visPeaks', type: 'choice', label: 'Peaks',
+    { group: 'Visualiser', key: 'visPeaks', type: 'choice', label: 'Peaks',
       options: [['Off', 0], ['Fall', 1], ['Fade', 2], ['Bounce', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
-    { group: 'Look', sub: 'Visualiser', key: 'visGravity', label: 'Peak gravity', min: 1, max: 10, step: 0.2, def: 3.8, unit: '',
+    { group: 'Visualiser', key: 'visGravity', label: 'Peak gravity', min: 1, max: 10, step: 0.2, def: 3.8, unit: '',
       fmt: v => (+v).toFixed(1), dep: () => !!settings.visualiser && (settings.visPeaks === 1 || settings.visPeaks === 3) },
-    { group: 'Look', sub: 'Visualiser', key: 'visFps', type: 'choice', label: 'Frame rate',
+    { group: 'Visualiser', key: 'visFps', type: 'choice', label: 'Frame rate',
       options: [['30', 30], ['60', 60], ['120', 120], ['Screen', 0]], min: 0, max: 120, def: 60, dep: 'visualiser' },
     // playback speed (syncSpeed below). Kept in % so the steps stay whole numbers; shown as 1.25×
     { group: 'Sound', sub: 'Speed', key: 'speed', label: 'Speed', min: 50, max: 200, step: 1, def: 100, unit: '%',
       fmt: v => fmtSpeed(v / 100) },
     { group: 'Sound', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1 },
+    // automix.js
+    { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automix', type: 'toggle', label: 'Crossfade between songs', min: 0, max: 1, def: 0,
+      change: () => { applySound(); if (!settings.automix) mixing?.stop(); else if (!mixTracks.length) toast('Crossfade starts with the next song that loads'); } },
+    { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automixLen', label: 'Length', min: 3, max: 12, step: 1, def: 8, unit: ' s', dep: 'automix' },
     // Misc, the last category of the panel (see LATE_GROUPS): YouTube Music's header, updates, experimental features.
     // Its cards show in this order (order of first appearance).
-    { group: 'Misc', sub: 'Header', key: 'brand', type: 'toggle', label: 'R1ytm logo', min: 0, max: 1, def: 0,
-      change: () => syncBrand() },
+    { group: 'Misc', sub: 'Header', key: 'brand', type: 'choice', label: 'Logo', options: [['Music', 0], ['R1ytm', 1], ['Hidden', 2]],
+      min: 0, max: 2, def: 0, change: () => { syncBrand(); placeBar(); } },    // bar-position.js; hidden: the search takes its place
     // changelog.js: the "What's new" popup after an update. An 'action' row is a button, it has no value of its own
     { group: 'Misc', sub: 'Updates', key: 'whatsNew', type: 'toggle', label: "Show what's new after an update", min: 0, max: 1, def: 1 },
     // tour.js: the feature tour, after an update and on request
@@ -2280,7 +2288,7 @@
     { group: 'Misc', sub: 'Updates', key: 'tourOpen', type: 'action', label: 'Take the tour', button: 'Start', min: 0, max: 0, def: 0,
       run: () => startTour() },
     { group: 'Misc', sub: 'Updates', key: 'whatsNewOpen', type: 'action', label: "What's new", button: 'Open',
-      min: 0, max: 0, def: 0, run: () => openChangelog('all') },
+      min: 0, max: 0, def: 0, run: () => openWhatsNew() },
     // title-links.js: the volume control (shown in Bar & menus, after Behavior)
     { group: 'Bar & menus', sub: 'Volume', key: 'volPct', type: 'toggle', label: 'Show volume %', min: 0, max: 1, def: 0 },
     { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0 },
@@ -2346,7 +2354,7 @@
   // A row's group is its category (a page in the Modern layout); sub splits a category into cards with a small
   // heading. Rows are gathered by group and sub wherever they are in the list, so order only matters inside a card.
   const LATE_GROUPS = ['Zen', 'Misc'];
-  const OWN_GROUPS = ['Sound', 'Look'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
+  const OWN_GROUPS = ['Sound', 'Visualiser'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
   // Better Lyrics (a separate extension) adds its stylesheet links and an empty overlay div to the page on load,
   // whether or not lyrics are shown. Its own scripts are in an isolated world, so the page is all we can see.
   const hasBetterLyrics = () => !!document.querySelector('link[id^="blyrics-style-"], #blyrics-ad-overlay, #blyrics-wrapper');
@@ -2758,8 +2766,8 @@
     addGroups(SETTINGS.filter(s => s.group === 'Sound'), true);    // then speed and the prompts
     buildAiSettings(p);                            // AI songs (ai.js)
     buildThemeSettings(p);                         // Look: presets, art, animations (themes.js)
-    addGroups(SETTINGS.filter(s => s.group === 'Look'), true);     // then the visualiser
     const lookRefresh = buildLookSettings(p);      // Font + Background groups
+    addGroups(SETTINGS.filter(s => s.group === 'Visualiser'));      // its own section
     const keysRefresh = buildKeySettings(p);       // Shortcuts (keys.js)
     addGroups(SETTINGS.filter(s => LATE_GROUPS.includes(s.group)));
     showDeps();
@@ -3089,7 +3097,7 @@
   const soundSources = new WeakMap();                    // video element -> its source node (one per element, for good)
   let soundSrc = null, soundVideo = null;
   let soundHeard = false, soundSilent = 0, soundTime = 0, soundBroken = false;
-  const soundWanted = () => !soundBroken && !!(settings.eqOn || settings.spatialOn || settings.visualiser);
+  const soundWanted = () => !soundBroken && !!(settings.eqOn || settings.spatialOn || settings.visualiser || settings.automix);
 
   // a small room: decaying noise, different on each side (made once, only when the room is first used)
   const roomImpulse = () => {
@@ -3113,6 +3121,7 @@
     const gain = () => actx.createGain();
     const filter = (type, freq) => { const f = actx.createBiquadFilter(); f.type = type; f.frequency.value = freq; return f; };
     const n = {
+      in: gain(),                                        // the video's sound, and automix.js's copy of the song before
       // equalizer
       pre: gain(), low: filter('lowshelf', 250), mid: filter('peaking', 1000), high: filter('highshelf', 4000),
       // spatial: mid / side width, cross-feed, room
@@ -3120,6 +3129,7 @@
       merge: actx.createChannelMerger(2), cSplit: actx.createChannelSplitter(2), dl: actx.createDelay(0.01), dr: actx.createDelay(0.01),
       cl: filter('lowpass', 1500), cr: filter('lowpass', 1500), cgl: gain(), cgr: gain(), cMerge: actx.createChannelMerger(2),
       room: actx.createConvolver(), wet: gain(), sOut: gain(),
+      match: actx.createAnalyser(),                      // automix.js: the last moment of the video's sound
       lim: actx.createDynamicsCompressor(), tap: actx.createAnalyser(), vis: actx.createAnalyser(),
     };
     n.vis.fftSize = 2048; n.vis.smoothingTimeConstant = 0.7; n.vis.minDecibels = -85; n.vis.maxDecibels = -20;   // visualiser.js
@@ -3128,6 +3138,7 @@
     n.dl.delayTime.value = n.dr.delayTime.value = 0.0003;
     n.lim.threshold.value = -1; n.lim.knee.value = 0; n.lim.ratio.value = 20; n.lim.attack.value = 0.003; n.lim.release.value = 0.1;
     n.tap.fftSize = 512;
+    n.match.fftSize = 8192;
     return n;
   };
 
@@ -3168,7 +3179,9 @@
     for (const k in n) n[k].disconnect();
     soundSrc.disconnect();
     soundSrc.connect(n.tap);                             // only listened to (the silence check below)
-    let out = soundSrc;
+    soundSrc.connect(n.in);
+    soundSrc.connect(n.match);
+    let out = n.in;
     if (eq) { out.connect(n.pre); n.pre.connect(n.low); n.low.connect(n.mid); n.mid.connect(n.high); out = n.high; }
     if (sp) {
       out.connect(n.sIn);
@@ -3232,7 +3245,7 @@
     if (!actx && !soundWanted()) return;
     const v = video();
     if (v && (v !== soundVideo || actx?.state !== 'running')) applySound();
-    if (!soundSrc || soundHeard || soundBroken || !v || v.paused || v.muted || !v.volume || v.currentTime === soundTime) return;
+    if (!soundSrc || mixing || soundHeard || soundBroken || !v || v.paused || v.muted || !v.volume || v.currentTime === soundTime) return;
     soundTime = v.currentTime;
     const d = new Float32Array(nodes.tap.fftSize);
     nodes.tap.getFloatTimeDomainData(d);
@@ -3242,7 +3255,7 @@
     wireSound();
     console.warn('[am-bar] sound: the graph hears only silence');
     toast("Sound effects can't read this audio. Reload the page to get the sound back", { label: 'Reload', run: () => location.reload() });
-    settings.eqOn = settings.spatialOn = settings.visualiser = 0;      // off after the reload
+    settings.eqOn = settings.spatialOn = settings.visualiser = settings.automix = 0;      // off after the reload
     saveSettings();
   };
   const soundOff = () => {                               // amOff(): straight through (the routing itself stays)
@@ -3368,6 +3381,825 @@
     .am-eq-words { text-align: center; font-size: 12.5px; color: rgb(255 255 255 / .7); padding: 6px 0 2px; }
     .am-eq-off .am-eq-wrap, .am-eq-off .am-eq-words { opacity: .55; }
   `;
+  /* ---------- crossfade between songs (experimental) ---------- */
+  // YTM has one player and fetches the next song only about 10 s before the end, so the next song cannot be played
+  // beside it. Instead the song that is ending is handed over: a copy of the audio YTM fed its player is played here
+  // (Web Audio), YTM is told to skip, and the old copy fades out while the next song fades in.
+  // Nothing extra is downloaded. When the audio wasn't copied (or anything else is off) the songs change as always.
+  const MIX_LOOKAHEAD = 35;                              // the ending is decoded this long before the end
+  const MIX_SKIP_S = 3;                                  // crossfade when the user presses next
+  const mixTracks = [];                                  // the newest audio streams: { kind, init, off, parts, size }
+  const mixBySb = new WeakMap();
+  let mixCtx = null, mixing = null, mixPlan = null, mixBusy = false, mixOwnClick = false, mixLoad = 1, mixTried = 0;
+
+  const u32 = (b, i) => b[i] * 16777216 + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
+  const tagAt = (b, i, t) => { for (let k = 0; k < t.length; k++) if (b[i + k] !== t[k]) return false; return true; };
+  const tagFind = (b, t, from = 0, to = b.length) => {
+    for (let i = b.indexOf(t[0], from); i >= 0 && i <= to - t.length; i = b.indexOf(t[0], i + 1)) if (tagAt(b, i, t)) return i;
+    return -1;
+  };
+  const chars = s => [...s].map(c => c.charCodeAt(0));
+  const FTYP = chars('ftyp'), SOUN = chars('soun'), MDHD = chars('mdhd'), MOOF = chars('moof'), TFDT = chars('tfdt');
+  const EBML = [0x1A, 0x45, 0xDF, 0xA3], CLUSTER = [0x1F, 0x43, 0xB6, 0x75], TCSCALE = [0x2A, 0xD7, 0xB1];
+  const joinBytes = parts => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  };
+  // an EBML variable-length integer at i: [value, its length]
+  const vint = (b, i) => {
+    let len = 1, mask = 0x80;
+    while (len < 8 && !(b[i] & mask)) { len++; mask >>= 1; }
+    let v = b[i] & (mask - 1);
+    for (let k = 1; k < len; k++) v = v * 256 + b[i + k];
+    return [v, len];
+  };
+  const uint = (b, i, n) => { let v = 0; for (let k = 0; k < n; k++) v = v * 256 + b[i + k]; return v; };
+
+  /* copying what YTM appends */
+  // a new stream starts with its init segment: fragmented MP4 (AAC) or WebM (Opus)
+  const mixNewTrack = b => {
+    if (b.length > 8 && tagAt(b, 4, FTYP)) {
+      let end = 0;
+      while (end + 8 <= b.length && u32(b, end) >= 8) {
+        const moov = tagAt(b, end + 4, chars('moov'));
+        end += u32(b, end);
+        if (moov) break;
+      }
+      const init = b.slice(0, end), p = tagFind(init, MDHD);
+      if (tagFind(init, SOUN) < 0 || p < 0) return false;          // a video stream
+      return { kind: 'mp4', init, scale: u32(init, p + (init[p + 4] ? 24 : 16)), rest: b.slice(end) };
+    }
+    if (b.length > 4 && tagAt(b, 0, EBML)) {
+      const at = tagFind(b, CLUSTER), init = b.slice(0, at < 0 ? b.length : at);
+      if (tagFind(init, chars('A_OPUS')) < 0 && tagFind(init, chars('A_VORBIS')) < 0) return false;
+      const s = tagFind(init, TCSCALE);
+      const scale = s < 0 ? 1e6 : uint(init, s + 3 + vint(init, s + 3)[1], vint(init, s + 3)[0]);
+      return { kind: 'webm', init, scale: 1e9 / scale, rest: at < 0 ? new Uint8Array(0) : b.slice(at) };
+    }
+    return null;                                                   // not an init segment
+  };
+  const mixKeep = (sb, data) => {
+    const b = new Uint8Array(ArrayBuffer.isView(data)
+      ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : data.slice(0));
+    const fresh = mixNewTrack(b);
+    if (fresh === false) { mixBySb.delete(sb); return; }
+    let t = mixBySb.get(sb);
+    if (fresh) {
+      const { rest, ...info } = fresh;
+      // YTM can send a song's init segment again (a seek, a reconnect): the same stream goes on
+      // (only into the same buffer: a song picked by hand gets a new one, and its init can be byte for byte the same)
+      const same = mixBySb.get(sb);
+      if (same && same.id === mixSongId() && Math.abs(same.off - sb.timestampOffset) < 0.5 && same.init.length === info.init.length &&
+        same.init.every((c, i) => c === info.init[i])) { same.parts.push(rest); same.size += rest.length; return; }
+      t = { ...info, id: mixSongId(), off: sb.timestampOffset, parts: [rest], size: rest.length };
+      mixBySb.set(sb, t);
+      mixTracks.push(t);
+      if (mixTracks.length > 3) mixTracks.shift();
+      return;
+    }
+    if (!t) return;
+    t.off = sb.timestampOffset;
+    t.id = mixSongId();
+    t.parts.push(b);
+    t.size += b.length;
+    while (t.size > 24e6 && t.parts.length > 1) t.size -= t.parts.shift().length;      // long mixes: the recent part only
+  };
+  const mixRealAppend = window.SourceBuffer && SourceBuffer.prototype.appendBuffer;
+  if (mixRealAppend) SourceBuffer.prototype.appendBuffer = function (data) {
+    if (settings.automix) { try { mixKeep(this, data); } catch (e) { console.warn('[am-bar] crossfade: copy', e); } }
+    return mixRealAppend.call(this, data);
+  };
+
+  // the whole pieces of a stream (MP4: moof + mdat, WebM: a cluster) with their time on the video's clock. Seeking
+  // leaves cut-off pieces (the next one starts inside them): they are left out
+  const mixPieces = t => {
+    const s = joinBytes(t.parts);
+    t.parts = [s];
+    const mp4 = t.kind === 'mp4', tag = mp4 ? MOOF : CLUSTER, starts = [];
+    for (let i = tagFind(s, tag); i >= 0; i = tagFind(s, tag, i + 4)) starts.push(mp4 ? i - 4 : i);
+    const out = new Map();
+    starts.forEach((at, n) => {
+      if (at < 0) return;
+      let end, ticks = null;
+      if (mp4) {
+        const moof = u32(s, at);
+        if (at + moof + 8 > s.length) return;
+        end = at + moof + u32(s, at + moof);
+        const p = tagFind(s, TFDT, at, at + moof);
+        if (p >= 0) ticks = s[p + 4] ? u32(s, p + 8) * 4294967296 + u32(s, p + 12) : u32(s, p + 8);
+      } else {
+        const [size, len] = vint(s, at + 4);
+        end = at + 4 + len + size;
+        const i = at + 4 + len;                                    // its first child: the cluster's time
+        if (s[i] === 0xE7) { const [l, ll] = vint(s, i + 1); ticks = uint(s, i + 1 + ll, l); }
+      }
+      if (ticks === null || end > s.length || (n + 1 < starts.length && starts[n + 1] < end)) return;
+      out.set(ticks, { t: ticks / t.scale + t.off, bytes: s.subarray(at, end) });
+    });
+    return [...out.values()].sort((a, b) => a.t - b.t);
+  };
+  // the unbroken copy of the playing song (it starts at songStart on the video's clock) from before `from` up to `to`
+  const mixRun = (songStart, from, to, songEnd) => {
+    for (let k = mixTracks.length - 1; k >= 0; k--) {
+      const t = mixTracks[k];
+      // only this song's: songs picked by hand all start at 0, so the time alone says nothing
+      if (t.id !== mixSongId() || Math.abs(t.off - songStart) > 2) continue;
+      const all = mixPieces(t);
+      let i = all.findLastIndex(p => p.t <= Math.max(from, songStart + 0.5));
+      if (i < 0) continue;
+      const run = [all[i]];
+      while (all[i + 1] && all[i + 1].t - all[i].t < 15 && all[i + 1].t < to + 0.5) run.push(all[++i]);
+      const step = run.length > 1 ? run[run.length - 1].t - run[run.length - 2].t : 10;
+      const stop = run[run.length - 1].t + step;
+      if (stop >= to - 1.5 && run[run.length - 1].t < songEnd + 0.5) return { init: t.init, run, start: run[0].t, length: stop - run[0].t };
+      return null;                                                 // never an older copy instead
+    }
+    return null;
+  };
+
+  /* what it looks like: the progress runs out to the end and becomes a wave, and the ring glows */
+  const MIX_PUSH_MS = 450;                               // the progress runs out to the end this fast
+  let mixUi = null;                                      // { p: the progress shown (%), ... } while a crossfade runs
+  const mixStyle = el('style', null, document.head);
+  // on <html>: the progress line is not always inside the bar (the rail's tape has it)
+  mixStyle.textContent = `
+    /* the line becomes a wave (drawn on a canvas over it, mixDrawWave below) */
+    html.am-mixing .am-track .am-fill { opacity: 0; }
+    html.am-mixing .am-track::before { opacity: .35; }
+    .am-mix-mark { position: absolute; right: 0; top: 3px; height: 3px; border-radius: 2px; pointer-events: none;
+      background: linear-gradient(90deg, rgb(var(--am-next)), rgb(var(--am-next) / .35)); box-shadow: 0 0 7px rgb(var(--am-next) / .8); }
+    .am-mix-mark::before { content: ""; position: absolute; left: -4px; top: -2.5px; width: 8px; height: 8px; border-radius: 50%;
+      background: rgb(var(--am-next)); box-shadow: 0 0 8px 3px rgb(var(--am-next) / .75); }
+    /* it comes in slowly from the right end; the clip leaves room around for the glow and the dot */
+    .am-mix-mark { clip-path: inset(-14px -14px -14px -14px); animation: am-mix-mark-in 3s cubic-bezier(.35, 0, .25, 1) backwards; }
+    @keyframes am-mix-mark-in { from { clip-path: inset(-14px -14px -14px 100%); opacity: .3; } }
+    @media (prefers-reduced-motion: reduce) { .am-mix-mark { animation: none; } }
+    html.am-mixing .am-mix-mark { display: none; }
+    .am-mix-wave { position: absolute; left: 0; top: -3.5px; width: 100%; height: 16px; pointer-events: none; }
+    html.am-mixing .am-ring-fg { opacity: 0; }
+    html.am-mixing .am-rope .am-ring-fg { opacity: 1; stroke: rgb(var(--am-mix-c)); }
+    /* the ring: a turning gradient cut to the outline (the mask leaves only the padding) */
+    .am-mix-ring { display: none; position: absolute; inset: -4px; box-sizing: border-box; padding: 2.5px; pointer-events: none;
+      background: conic-gradient(from var(--am-mix-a, 0deg), rgb(var(--am-mix-c)) 0 45%, rgb(var(--am-mix-l)) 75%, rgb(var(--am-mix-c)));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+    html.am-mixing .am-artbox .am-mix-ring { display: block; }
+    html.am-mixing .am-artbox { filter: drop-shadow(0 0 7px rgb(var(--am-mix-c) / .9)); }
+    html.am-mix-out .am-fill { transition: width calc(.5s * var(--am-k, 1)) cubic-bezier(.2, .8, .2, 1) !important; }
+    html.am-mix-out .am-ring-fg { transition: stroke-dasharray calc(.5s * var(--am-k, 1)) ease, stroke .5s; }
+  `;
+  const mixRing = el('div', 'am-mix-ring');
+  // the light takes the cover's color, and glides to the next song's when the cover changes
+  const mixColors = new Map();                           // cover address -> [[r, g, b]], most first
+  const mixTint = u => {
+    const src = art.src;
+    if (src && !mixColors.has(src)) {
+      mixColors.set(src, null);
+      if (mixColors.size > 20) mixColors.delete(mixColors.keys().next().value);
+      coverColors(src, c => { if (c && c[0]) mixColors.set(src, c); });
+    }
+    const found = mixColors.get(src), to = found ? found[0] : u.color || [250, 88, 106];
+    u.color = u.color ? u.color.map((v, i) => v + (to[i] - v) * 0.06) : to;
+    const root = document.documentElement.style;
+    root.setProperty('--am-mix-c', u.color.map(Math.round).join(' '));
+    root.setProperty('--am-mix-l', u.color.map(v => Math.round(v + (255 - v) * 0.7)).join(' '));
+  };
+  const MIX_WAVE_SPEED = 60;                             // px a second, the line's wave and the visualiser's colors
+  // the progress as a wave running to the right. It swells as the crossfade starts and lies flat again as it ends
+  const mixWave = el('canvas', 'am-mix-wave');
+  const mixDrawWave = (u, now) => {
+    if (mixWave.parentNode !== track) track.append(mixWave);
+    const w = track.clientWidth, h = 16, dpr = devicePixelRatio || 1;
+    if (!w) return;
+    if (mixWave.width !== Math.round(w * dpr) || mixWave.height !== Math.round(h * dpr)) {
+      mixWave.width = Math.round(w * dpr); mixWave.height = Math.round(h * dpr);
+    }
+    const g = mixWave.getContext('2d'), len = w * u.p / 100, color = `rgb(${u.color.map(Math.round).join(' ')})`;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const amp = 2.8 * Math.max(0, Math.min(1, (now - u.born) / 700, (u.endAt - now) / 700));
+    const shift = motionOff ? 0 : (now - u.born) / 1000 * MIX_WAVE_SPEED;
+    g.beginPath();
+    for (let x = 1.5; x <= len - 1.5; x++) {
+      // both ends stay put on the line; the wave swells between them
+      const y = h / 2 + amp * Math.max(0, Math.min(1, (x - 1.5) / 20, (len - 1.5 - x) / 20)) * Math.sin((x - shift) / 26 * 2 * Math.PI);
+      if (x === 1.5) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.lineWidth = 3; g.lineCap = g.lineJoin = 'round';
+    g.strokeStyle = color; g.shadowColor = color; g.shadowBlur = 6 * dpr;
+    g.stroke();
+  };
+
+  const mixFrame = () => {
+    const u = mixUi;
+    if (!u) return;
+    u.raf = requestAnimationFrame(mixFrame);
+    const now = performance.now();
+    const x = Math.min(1, (now - u.t0) / MIX_PUSH_MS);
+    u.p = u.p0 + (100 - u.p0) * (motionOff ? 1 : easeOut(x));
+    if (seeking === null) fill.style.width = u.p + '%';
+    if (formNow === 'rail') setProgress(u.p);
+    mixTint(u);
+    mixDrawWave(u, now);
+    if (formNow === 'rail') {
+      if (!mixRing.isConnected) artBox.append(mixRing);         // a layout change fills the box anew
+      mixRing.style.borderRadius = (ringR() + 1.25) + 'px';
+      mixRing.style.opacity = ring.style.opacity;                  // gone while the tape is out, like the ring
+      if (!motionOff) mixRing.style.setProperty('--am-mix-a', ((now - u.born) * 0.14 % 360).toFixed(1) + 'deg');
+    }
+  };
+  const mixUiStart = len => {
+    mixUiEnd(true);
+    const st = songTime(), p = st ? st.cur / st.dur * 100 : 0, now = performance.now();
+    mixUi = { p, p0: p, t0: now, born: now, endAt: now + (mixLoad + len) * 1000, color: null };
+    mixFrame();
+    document.documentElement.classList.add('am-mixing');
+  };
+  // the next song has started: the real length of the fade is known now
+  const mixUiFade = fade => {
+    if (!mixUi) return;
+    mixUi.endAt = performance.now() + fade * 1000;
+  };
+  const mixUiEnd = quiet => {
+    if (!mixUi) return;
+    cancelAnimationFrame(mixUi.raf);
+    mixWave.remove();
+    mixUi = null;
+    const html = document.documentElement;
+    html.classList.remove('am-mixing');
+    if (quiet) return;
+    html.classList.add('am-mix-out');                    // the progress springs back to the new song's place
+    setTimeout(() => html.classList.remove('am-mix-out'), 700);
+    const st = songTime();
+    if (st && seeking === null) fill.style.width = st.cur / st.dur * 100 + '%';
+    if (st && formNow === 'rail') setProgress(st.cur / st.dur * 100);
+  };
+
+  // on the progress line: where the next crossfade will start, glowing in the next song's cover color
+  const mixMark = el('div', 'am-mix-mark');
+  let mixNext = null, mixNextAt = 0;                     // peek.js nextSong(), read once a second (it scans the queue)
+  const mixMarkTick = () => {
+    const st = songTime(), v = video();
+    // only once the crossfade is ready for this song: its ending decoded (mixTick) and the next song known
+    const on = settings.automix && !mixUi && v && st && st.dur >= 45 && mixPlan?.id === mixSongId() && !mixAd() &&
+      ytQueueModes()?.repeat !== 'ONE' &&
+      !(settings.speed !== 100 && settings.keepPitch);
+    if (on && performance.now() - mixNextAt > 1000) { mixNextAt = performance.now(); mixNext = nextSong(); }
+    if (!on || !mixNext) { mixMark.remove(); return; }
+    // the hand-over's moment (mixTick): a fade's length and the next song's start-up before the sound ends
+    const songEnd = v.currentTime - st.cur + st.dur;
+    const quiet = Math.max(0, songEnd - mixPlan.end);                        // silence at the end
+    const at = st.dur - quiet - (settings.automixLen + Math.max(3, Math.min(8, mixLoad + 2))) * v.playbackRate;
+    if (at <= 0) { mixMark.remove(); return; }
+    const src = mixNext.img;
+    if (src && !mixColors.has(src)) {
+      mixColors.set(src, null);
+      if (mixColors.size > 20) mixColors.delete(mixColors.keys().next().value);
+      coverColors(src, c => { if (c && c[0]) mixColors.set(src, c); });
+    }
+    if (mixMark.parentNode !== track) track.insertBefore(mixMark, fill);       // under the progress: it passes over
+    mixMark.style.left = (at / st.dur * 100).toFixed(2) + '%';
+    mixMark.style.setProperty('--am-next', (mixColors.get(src)?.[0] || [255, 255, 255]).map(Math.round).join(' '));
+  };
+  const mixMarkTimer = setInterval(mixMarkTick, 250);
+
+  /* playing the copy */
+  // Where in the copy the player is right now, found by ear: the last moment of its sound (both are in the same audio
+  // graph) is looked for in the copy around where the clock says it is. The clock alone is off by enough to hear a
+  // beat twice. Returns the position (s) of the newest sample heard and the context's time then, or null
+  const mixHeard = (buffer, guess) => {
+    const n = nodes.match.fftSize, now = new Float32Array(n), data = buffer.getChannelData(0), rate = buffer.sampleRate;
+    const time = nodes.match.context.currentTime;
+    nodes.match.getFloatTimeDomainData(now);
+    const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : data;    // the analyser hears both, averaged
+    const at = i => (data[i] + right[i]) / 2;
+    const score = (end, step) => {
+      let dot = 0, a = 0, b = 0;
+      for (let i = 0; i < n; i += step) { const x = now[i], y = at(end - n + i); dot += x * y; a += x * x; b += y * y; }
+      return a > 1e-4 && b > 0 ? dot / Math.sqrt(a * b) : 0;
+    };
+    const mid = Math.round(guess * rate), lo = Math.max(n, mid - rate * 0.6 | 0), hi = Math.min(data.length, mid + rate * 0.6 | 0);
+    // a loop repeats itself sample for sample: of equally good places, the one nearest the clock wins
+    const near = end => 0.05 * Math.abs(end - mid) / (rate * 0.6);
+    let best = -1, found = -1;
+    for (let end = lo; end < hi; end += 2) { const s = score(end, 7) - near(end); if (s > best) { best = s; found = end; } }
+    if (found < 0) return null;
+    let match = 0;
+    for (let end = Math.max(lo, found - 8), top = Math.min(hi, found + 8), fine = -1; end <= top; end++) {
+      const raw = score(end, 1), s = raw - near(end);
+      if (s > fine) { fine = s; match = raw; found = end; }
+    }
+    return match > 0.6 ? { at: found / rate, time, score: match } : null;
+  };
+
+  const mixContext = () => {
+    if (actx && actx.state === 'running') return actx;             // audio.js: the old song goes through the same effects
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return null;
+    mixCtx ||= new AudioContext({ latencyHint: 'playback' });
+    if (mixCtx.state !== 'running') { mixCtx.resume().catch(() => {}); return null; }
+    return mixCtx;
+  };
+  // ready before it is needed: a new context takes a moment to start, and needs a click or a key first
+  const mixWake = () => { if (settings.automix) mixContext(); };
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, mixWake, { capture: true, passive: true });
+
+  const mixDecode = async got => {
+    const ctx = mixContext();
+    if (!ctx) return null;
+    const buffer = await ctx.decodeAudioData(joinBytes([got.init, ...got.run.map(p => p.bytes)]).buffer);
+    const pad = buffer.duration - got.length;                      // some decoders count the time before the first piece
+    return { ctx, buffer, start: got.start - (pad > 1 ? pad : 0) };
+  };
+  // where the sound really ends, and whether the recording fades itself out
+  const mixEnding = ({ buffer, start }) => {
+    const rate = buffer.sampleRate, n = Math.round(rate / 10), data = buffer.getChannelData(0), levels = [];
+    for (let i = 0; i + n <= data.length; i += n) {
+      let sum = 0;
+      for (let k = i; k < i + n; k += 4) sum += data[k] * data[k];
+      levels.push(Math.sqrt(sum / (n / 4)));
+    }
+    const loud = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * 0.8)] || 0;
+    let last = levels.length - 1;
+    while (last > 0 && levels[last] < loud * 0.05) last--;
+    const tailLevels = levels.slice(Math.max(0, last - 39), last + 1);
+    const mean = tailLevels.reduce((a, b) => a + b, 0) / (tailLevels.length || 1);
+    return { end: start + (last + 1) / 10, fades: mean < loud * 0.45 };
+  };
+
+  const mixSongId = () => { try { return ytPlayer().getVideoData().video_id; } catch { return ''; } };
+  const mixAd = () => !!document.querySelector('#movie_player.ad-showing');
+  const mixPressNext = () => {
+    const b = yt('Next');
+    if (!b) return key('N', true);
+    mixOwnClick = true;
+    try { b.click(); } finally { mixOwnClick = false; }
+  };
+
+  // hand the playing song over: our copy takes its place, YTM skips, then the two cross over
+  const mixHandOff = (copy, { len, fades }) => {
+    const v = video(), { ctx, buffer } = copy;
+    const shared = ctx === actx && soundSrc && !soundBroken;
+    let guess = v.currentTime - copy.start;
+    const heard = shared && v.playbackRate === 1 ? mixHeard(buffer, guess) : null;
+    if (heard) {
+      console.log(`[am-bar] crossfade: aligned by ear, ${Math.round((heard.at - guess) * 1000)} ms from the clock (match ${heard.score.toFixed(2)})`);
+      guess = heard.at;
+    } else if (!shared) guess += ctx.outputLatency || 0;           // our output is later than the player's own
+    const at = ctx.currentTime + 0.05;
+    const from = heard ? heard.at + (at - heard.time) * v.playbackRate : guess + 0.05 * v.playbackRate;
+    if (from < 0 || from > buffer.duration - 1) return false;
+    const prop = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
+    let wanted = prop.get.call(v), mix = 1;
+    const level = wanted;
+    const apply = () => prop.set.call(v, Math.min(1, Math.max(0, wanted * mix)));
+    // YTM sets the volume per song (and the user can move it): keep its value and scale it
+    Object.defineProperty(v, 'volume', { configurable: true, get: () => wanted, set: x => { wanted = x; apply(); } });
+
+    const deck = ctx.createBufferSource(), low = ctx.createBiquadFilter(), gain = ctx.createGain(), out = ctx.createGain();   // out: to stop early
+    deck.buffer = buffer;
+    deck.playbackRate.value = v.playbackRate;
+    low.type = 'highpass'; low.frequency.value = 10; low.Q.value = 0.5;
+    deck.connect(low).connect(gain).connect(out).connect(shared ? nodes.in : ctx.destination);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + 0.06);
+    deck.start(at, from);
+    const deckEnds = at + (buffer.duration - from) / v.playbackRate;
+
+    const oldId = mixSongId(), t0 = performance.now();
+    let skipped = 0, faded = 0, fade = 0, newId = '', lastCur = 0, timer = 0;
+    const finish = why => {
+      clearInterval(timer);
+      mix = 1;
+      delete v.volume;
+      prop.set.call(v, wanted);
+      const t = ctx.currentTime;
+      out.gain.setTargetAtTime(0, t, 0.03);
+      deck.stop(t + 0.2);
+      mixing = null;
+      mixUiEnd();
+      mixTold = mixSongId();
+      console.log('[am-bar] crossfade:', why);
+      if (why === 'the next song did not start') toast('No crossfade: ' + why);
+    };
+    mixing = { stop: () => finish('stopped') };
+    mixUiStart(Math.min(len, deckEnds - at));
+    timer = setInterval(() => {
+      const now = performance.now();
+      if (!skipped) {
+        mix = Math.max(0, 1 - (now - t0 - 50) / 60);               // the two copies of the old song cross over in 60 ms
+        apply();
+        if (now - t0 >= 120) {
+          // YTM may have moved on by itself in these 120 ms: pressing next then would skip a song
+          if (mixSongId() !== oldId || v.ended) return finish('the song changed by itself');
+          skipped = now;
+          mixPressNext();
+        }
+        return;
+      }
+      const cur = songTime()?.cur ?? 0;
+      if (!faded) {
+        mix = 0;
+        apply();
+        if (mixAd()) return finish('an ad came');
+        if (mixSongId() !== oldId && !v.paused && v.readyState >= 3 && cur > 0.02 && cur < 6) {
+          faded = now;
+          newId = mixSongId();
+          mixLoad = (now - skipped) / 1000;
+          const t = ctx.currentTime;
+          fade = Math.max(1, Math.min(len, deckEnds - t));
+          mixUiFade(fade);
+          // a recording that fades out by itself is left to do so; else equal power, and its bass goes first
+          if (!fades) {
+            gain.gain.cancelScheduledValues(t);
+            gain.gain.setValueCurveAtTime(Float32Array.from({ length: 64 }, (_, i) => level * Math.cos(i / 63 * Math.PI / 2)), t + 0.01, fade);
+            low.frequency.setValueAtTime(20, t);
+            low.frequency.exponentialRampToValueAtTime(400, t + fade * 0.6);
+          }
+          console.log(`[am-bar] crossfade: next song after ${mixLoad.toFixed(2)} s, ${fade.toFixed(1)} s${fades ? ', the old one fades itself' : ''}`);
+        } else if (now - skipped > 12000 || ctx.currentTime > deckEnds + 4) finish('the next song did not start');
+        lastCur = cur;
+        return;
+      }
+      if (v.paused) return finish('paused');
+      if (mixSongId() !== newId) return finish('another song');
+      if (Math.abs(cur - lastCur) > 2) return finish('seeked');
+      lastCur = cur;
+      const x = Math.min(1, (now - faded) / 1000 / fade);
+      mix = Math.sin(x * Math.PI / 2);
+      apply();
+      if (x === 1) finish('done');
+    }, 20);
+    return true;
+  };
+
+  // why a transition can't start now, or null
+  const mixBlock = () => {
+    const v = video();
+    if (!v || !songTime()) return 'nothing is playing';
+    if (v.paused) return 'paused';
+    if (v.muted || !v.volume) return 'muted';
+    if (mixAd()) return 'an ad is playing';
+    if (settings.speed !== 100 && settings.keepPitch) return 'the speed is not 1× (or turn off Keep pitch)';
+    if (ytQueueModes()?.repeat === 'ONE') return 'repeat one is on';
+    return null;
+  };
+  // may one start? The song's time and where it starts on the video's clock
+  const mixReady = () => {
+    if (!settings.automix || mixing || mixBusy || mixBlock()) return null;
+    const v = video(), st = songTime();
+    return { v, st, songStart: v.currentTime - st.cur, id: mixSongId() };
+  };
+  // why there is no copy to play
+  const mixNoCopy = () => !mixTracks.length ? 'no song was copied yet (it starts with the next one that loads)'
+    : 'this song\'s audio was not copied completely';
+  let mixError = '', mixTold = '';
+  // said once a song, so a missing crossfade is never a mystery
+  const mixSay = why => {
+    console.log('[am-bar] crossfade skipped:', why);
+    toast('No crossfade: ' + why);
+  };
+
+  const MIX_SETTLE_MS = 2500, MIX_MIN_LEFT = 4;         // after a jump; a song this close to its end changes by itself
+  let mixJumpAt = 0, mixLastId = '';
+  const mixJumped = () => { mixJumpAt = performance.now(); };
+  document.addEventListener('seeking', mixJumped, true);
+  // the user takes the progress line: whatever is crossing over stops at once
+  const mixOnSeek = e => { if (e.target instanceof Element && e.target.closest('.am-track, #progress-bar')) { mixJumped(); mixing?.stop(); } };
+  addEventListener('pointerdown', mixOnSeek, true);
+
+  const mixTick = async () => {
+    if (mixSongId() !== mixLastId) { mixLastId = mixSongId(); mixJumped(); }
+    // the song is about to end and nothing is ready: say why
+    const now = songTime(), v0 = video();
+    if (settings.automix && !mixing && !mixBusy && v0 && !v0.paused && now && now.dur >= 45 && now.dur - now.cur < 3 &&
+        performance.now() - mixJumpAt > 5000 &&
+        mixTold !== mixSongId()) {
+      mixTold = mixSongId();
+      mixSay(mixBlock() || (!mixContext() ? 'click the page once so sound can start' : mixError || mixNoCopy()));
+    }
+    const r = mixReady();
+    if (!r || r.st.dur < 45) return;
+    const { v, st, songStart, id } = r, left = st.dur - st.cur;
+    if (left > MIX_LOOKAHEAD) { mixPlan = null; return; }
+    if (mixPlan?.id !== id || Math.abs(mixPlan.songStart - songStart) > 2) {
+      if (left < 4 || performance.now() - mixTried < 1000) return;
+      mixTried = performance.now();
+      const got = mixRun(songStart, songStart + st.dur - 30, songStart + st.dur, songStart + st.dur);
+      if (!got) return;
+      mixBusy = true;
+      try {
+        const copy = await mixDecode(got);
+        if (copy) mixPlan = { id, songStart, copy, ...mixEnding(copy) };
+        mixError = '';
+      } catch (e) { mixError = 'the audio could not be decoded'; console.warn('[am-bar] crossfade: decode', e); }
+      mixBusy = false;
+      return;
+    }
+    const sound = (mixPlan.end - v.currentTime) / v.playbackRate;       // until the old song's sound is over
+    if (v.seeking || v.readyState < 3 || performance.now() - mixJumpAt < MIX_SETTLE_MS || left < MIX_MIN_LEFT) return;
+    const margin = Math.max(3, Math.min(8, mixLoad + 2));               // time for the next song to start
+    if (sound > settings.automixLen + margin || sound < 2.5) return;
+    const plan = mixPlan;
+    mixPlan = null;
+    mixHandOff(plan.copy, { len: settings.automixLen, fades: plan.fades });
+  };
+  const mixTimer = setInterval(mixTick, 100);
+
+  // the user presses next (YTM's button, or ours, which clicks it): a short crossfade. Held back until the copy of the
+  // song is decoded, then pressed again
+  const mixOnClick = e => {
+    if (mixOwnClick || !(e.target instanceof Element) || !e.target.closest('.next-button')) return;
+    if (mixing) { mixing.stop(); return; }
+    if (!settings.automix || mixBusy) return;
+    const r = mixReady();
+    if (!r) return mixSay(mixBlock() || 'still busy');
+    if (!mixContext()) return mixSay('click the page once so sound can start');
+    const len = Math.min(MIX_SKIP_S, settings.automixLen), end = r.songStart + r.st.dur;
+    const to = Math.min(end, r.v.currentTime + len + 6);
+    const got = to - r.v.currentTime > 3 && mixRun(r.songStart, r.v.currentTime - 1, to, end);
+    if (!got) return mixSay(mixNoCopy());
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    mixBusy = true;
+    mixDecode(got)
+      .then(copy => { if (!copy || mixSongId() !== r.id || !mixHandOff(copy, { len, fades: false })) mixPressNext(); })
+      .catch(err => { console.warn('[am-bar] crossfade: decode', err); mixPressNext(); })
+      .finally(() => { mixBusy = false; });
+  };
+  addEventListener('click', mixOnClick, true);
+
+  window.amMix = () => console.log('[am-bar] crossfade:', {
+    on: !!settings.automix, blocked: mixBlock(), copied: mixTracks.map(t => ({ kind: t.kind, from: +t.off.toFixed(1), MB: +(t.size / 1e6).toFixed(1) })),
+    endingReady: mixPlan ? { soundEndsIn: +(mixPlan.end - video().currentTime).toFixed(1), fadesItself: mixPlan.fades } : null,
+    lastLoad: +mixLoad.toFixed(2),
+  });
+  const mixOff = () => {                                 // amOff()
+    clearInterval(mixTimer);
+    mixing?.stop();
+    mixStyle.remove();
+    clearInterval(mixMarkTimer);
+    mixMark.remove();
+    document.removeEventListener('seeking', mixJumped, true);
+    removeEventListener('pointerdown', mixOnSeek, true);
+    mixRing.remove();
+    removeEventListener('click', mixOnClick, true);
+    for (const t of ['pointerdown', 'keydown']) removeEventListener(t, mixWake, { capture: true });
+    if (mixRealAppend) SourceBuffer.prototype.appendBuffer = mixRealAppend;
+    mixTracks.length = 0;
+  };
+  /* ---------- the new cover ripples in like water (Look > Ripple covers between songs) ---------- */
+  // On the bar and on the player page: when a cover's address changes with the song, a canvas is laid over it that shows
+  // the old one, then drops land at a few points: the picture bends around each ring as it would under water, and the new
+  // cover spreads out behind it. During a crossfade (automix.js) it takes as long as the crossfade. One WebGL context
+  // draws every cover. It is used with "Water ripple" on; otherwise (the default), without WebGL, or for a picture it may
+  // not read, soft circles open in the old one instead. Both draw on every frame the screen shows (240 a second on a
+  // 240 Hz screen), so a frame does as little as it can. The cover on show is kept loaded, so the old one can be drawn
+  // the moment the address changes.
+  const MELT_MS = 3500;
+  const melts = new Map();                               // img -> { c, a, b, tex, pts, at, ms, born }
+  const meltHeld = {};                                   // 'bar' / 'page' -> { id, src, pic }: the cover on show there
+  const meltLast = {};                                   // 'bar' / 'page' -> { title, at }: its last ripple
+  let meltRaf = 0, meltPage = null, meltGl = null;       // meltGl: null not tried yet, false not to be had
+  const meltStyle = el('style', null, document.head);
+  meltStyle.textContent = '.am-melt { position: absolute; pointer-events: none; z-index: 2; margin: 0; }';
+  const MELT_SHADER = `
+    precision mediump float;
+    uniform sampler2D a, b;
+    uniform vec3 drop[4];
+    uniform float y, side;
+    void main() {
+      vec2 uv = vec2(gl_FragCoord.x, side - gl_FragCoord.y) / side, bend = vec2(0.0);
+      float edge = 10.0, light = 0.0, calm = 1.0 - smoothstep(0.75, 1.0, y);
+      for (int i = 0; i < 4; i++) {
+        float t = clamp((y - drop[i].z) / (1.0 - drop[i].z), 0.0, 1.0);
+        if (t <= 0.0) continue;
+        vec2 to = uv - drop[i].xy;
+        float d = length(to), front = 1.15 * t * (1.4 - 0.4 * t), x = d - front;
+        vec2 dir = to / max(d, 0.001);
+        // a few rings around the front, dying out as they travel, more behind it than ahead
+        float env = exp(-x * x * (x < 0.0 ? 28.0 : 220.0)) * (1.0 - 0.6 * t) * min(1.0, t * 6.0) * calm;
+        float wave = sin(x * 42.0) * env, slope = cos(x * 42.0) * env;
+        bend += dir * wave * 0.045;
+        light += slope * dot(dir, vec2(-0.6, -0.8));
+        // the drops' areas run into one another, as water does
+        float s = d - front * 0.92 + 0.04, h = clamp(0.5 + 0.5 * (s - edge) / 0.18, 0.0, 1.0);
+        edge = mix(s, edge, h) - 0.18 * h * (1.0 - h);
+      }
+      vec2 at = clamp(uv - bend, 0.0, 1.0);
+      // a slow fade over the whole cover, which the water runs a little ahead of
+      float m = mix(smoothstep(0.0, 1.0, y), smoothstep(0.22, -0.22, edge), 0.4 * (1.0 - smoothstep(0.6, 1.0, y)));
+      vec3 col = mix(texture2D(a, at).rgb, texture2D(b, at).rgb, m);
+      col += 0.16 * light + 0.22 * pow(max(light, 0.0), 3.0);
+      gl_FragColor = vec4(col, 1.0);
+    }`;
+  const meltContext = () => {
+    if (meltGl !== null) return meltGl;
+    meltGl = false;
+    const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl', { antialias: false });
+    if (!gl) return false;
+    const prog = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }'],
+      [gl.FRAGMENT_SHADER, MELT_SHADER]]) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      gl.attachShader(prog, sh);
+    }
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);   // one triangle over it all
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const u = n => gl.getUniformLocation(prog, n);
+    gl.uniform1i(u('a'), 0);
+    gl.uniform1i(u('b'), 1);
+    meltGl = { canvas, gl, y: u('y'), side: u('side'), drop: u('drop') };
+    return meltGl;
+  };
+  // the middle square of a picture, as object-fit: cover shows it
+  const meltSquare = (g, pic, side) => {
+    const cut = Math.min(pic.naturalWidth, pic.naturalHeight);
+    g.drawImage(pic, (pic.naturalWidth - cut) / 2, (pic.naturalHeight - cut) / 2, cut, cut, 0, 0, side, side);
+  };
+  const meltTextures = m => {
+    const { gl } = meltGl;
+    return [m.a, m.b].map(pic => {
+      const sq = document.createElement('canvas');
+      sq.width = sq.height = 512;
+      meltSquare(sq.getContext('2d'), pic, 512);
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, sq); }
+      catch { gl.deleteTexture(t); return null; }                // a picture from elsewhere that may not be read
+      return t;
+    });
+  };
+  const meltRender = (m, y) => {
+    const { canvas, gl } = meltGl, side = m.c.width;
+    if (canvas.width !== side) canvas.width = canvas.height = side;
+    gl.viewport(0, 0, side, side);
+    m.tex.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+    gl.uniform1f(meltGl.y, y);
+    gl.uniform1f(meltGl.side, side);
+    gl.uniform3fv(meltGl.drop, m.pts);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    m.c.getContext('2d').drawImage(canvas, 0, 0);
+  };
+  // one drop in each quarter of the picture, in a random order, so the water always reaches everywhere: x, y, when
+  const meltPoints = () => new Float32Array([[0, 0], [1, 0], [0, 1], [1, 1]].sort(() => Math.random() - 0.5)
+    .flatMap(([x, y], i) => [(x + 0.3 + 0.4 * Math.random()) / 2, (y + 0.3 + 0.4 * Math.random()) / 2, i * 0.11]));
+  // one soft-edged dot, drawn once and scaled: a gradient made anew for each circle each frame costs far more
+  let meltDot = null;
+  const meltSoft = () => {
+    if (meltDot) return meltDot;
+    meltDot = document.createElement('canvas');
+    meltDot.width = meltDot.height = 256;
+    const g = meltDot.getContext('2d'), soft = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    soft.addColorStop(0, '#000');
+    soft.addColorStop(0.45, 'rgba(0,0,0,.85)');
+    soft.addColorStop(1, 'transparent');
+    g.fillStyle = soft;
+    g.fillRect(0, 0, 256, 256);
+    return meltDot;
+  };
+  // the old cover, with soft-edged circles opening from the same points
+  const meltCircles = (m, y) => {
+    const g = m.c.getContext('2d'), s = m.c.width;
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, s, s);
+    if (m.sq?.width !== s) {                                    // cut and scaled once, then only copied
+      m.sq = document.createElement('canvas');
+      m.sq.width = m.sq.height = s;
+      meltSquare(m.sq.getContext('2d'), m.a, s);
+    }
+    g.drawImage(m.sq, 0, 0);
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 4; i++) {
+      const wait = m.pts[i * 3 + 2], t = Math.max(0, (y - wait) / (1 - wait));
+      if (!t) continue;
+      const x = m.pts[i * 3] * s, py = m.pts[i * 3 + 1] * s, r = t * s * 0.9;
+      g.globalAlpha = Math.min(1, t * 2.5);
+      g.drawImage(meltSoft(), x - r, py - r, 2 * r, 2 * r);
+    }
+    g.globalAlpha = 1;
+    m.c.style.opacity = String(1 - y * y * (3 - 2 * y));       // and it all fades slowly underneath
+  };
+  // asked for with CORS, so WebGL may read it; if the server says no, as a plain picture that can only be faded
+  const meltPicture = src => {
+    const pic = new Image();
+    pic.crossOrigin = 'anonymous';
+    pic.onerror = () => { pic.onerror = null; pic.removeAttribute('crossorigin'); pic.src = src; };
+    pic.src = src;
+    return pic;
+  };
+  const meltDrop = img => {
+    const m = melts.get(img);
+    if (!m) return;
+    m.c.remove();
+    for (const t of m.tex || []) if (t) meltGl.gl.deleteTexture(t);
+    melts.delete(img);
+  };
+  const meltFrame = () => {
+    meltRaf = 0;
+    const now = performance.now();
+    for (const [img, m] of melts) {
+      const { c } = m;
+      if (!img.isConnected || !img.offsetWidth || now - m.born > m.ms + 4000) { meltDrop(img); continue; }
+      c.style.left = img.offsetLeft + 'px'; c.style.top = img.offsetTop + 'px';
+      c.style.width = img.offsetWidth + 'px'; c.style.height = img.offsetHeight + 'px';
+      if (!m.at && m.b.complete && m.b.naturalWidth && meltOld(m, img)) {
+        m.at = now;
+        if (!motionOff && settings.coverWater && meltContext()) meltLoad(m);
+      }
+      if (!m.at) continue;
+      if (m.tex && m.drawn !== m.b && m.b.complete && m.b.naturalWidth) meltLoad(m);   // a newer picture came in
+      const y = Math.min(1, (now - m.at) / m.ms);
+      if (m.tex) meltRender(m, y);
+      else if (motionOff) c.style.opacity = String(1 - y);        // reduced motion: a plain fade
+      else meltCircles(m, y);
+      if (y === 1) meltDrop(img);
+    }
+    if (melts.size) meltRaf = requestAnimationFrame(meltFrame);
+  };
+  // both pictures for WebGL; none (so the soft circles) if one may not be read
+  const meltLoad = m => {
+    for (const t of m.tex || []) if (t) meltGl.gl.deleteTexture(t);
+    m.drawn = m.b;
+    m.tex = meltTextures(m);
+    if (m.tex.includes(null)) { for (const t of m.tex) if (t) meltGl.gl.deleteTexture(t); m.tex = null; }
+  };
+  // the old cover on the canvas, as soon as it can be: true once it is there
+  const meltOld = (m, img) => {
+    if (!m.a.complete || !m.a.naturalWidth) return false;
+    const side = Math.min(512, Math.round(img.offsetWidth * devicePixelRatio));
+    if (m.c.width !== side) {
+      m.c.width = m.c.height = side;
+      meltSquare(m.c.getContext('2d'), m.a, side);
+    }
+    return true;
+  };
+  // which picture an address is of: the same cover comes in several sizes
+  const meltId = src => /\/vi(?:_webp)?\/([\w-]{11})\//.exec(src)?.[1] ||
+    (/googleusercontent|ggpht/.test(src) ? src.replace(/=[^/=]*$/, '') : src);
+  // called whenever a cover's picture may have changed; it does nothing unless it is another picture
+  const melt = img => {
+    const src = img.getAttribute('src');
+    if (!src || src.startsWith('data:image/gif')) return;          // YTM's blank while the next one loads
+    const slot = img === art ? 'bar' : 'page', was = meltHeld[slot], id = meltId(src);
+    if (was && was.src === src) return;
+    const held = meltHeld[slot] = { id, src, pic: meltPicture(src) };
+    const running = melts.get(img);
+    // one ripple a song: YTM (or the next press) can hand out two different pictures for it, one after the other
+    const title = navigator.mediaSession.metadata?.title || '', now = performance.now(), last = meltLast[slot];
+    if (!was || was.id === id ||                                   // the first one, or a sharper copy of the same one
+        (running && (now - running.born < 2500 || last?.title === title)) || (last?.title === title && now - last.at < 6000)) {
+      if (running) running.b = held.pic;                           // it ripples on, towards the newer one
+      return;
+    }
+    meltDrop(img);
+    if (!settings.coverMelt || document.hidden || !img.offsetWidth || !img.offsetParent) return;
+    const c = el('canvas', 'am-melt', img.offsetParent);
+    c.width = c.height = 0;
+    c.style.borderRadius = getComputedStyle(img).borderRadius;
+    c.style.left = img.offsetLeft + 'px'; c.style.top = img.offsetTop + 'px';
+    c.style.width = img.offsetWidth + 'px'; c.style.height = img.offsetHeight + 'px';
+    meltLast[slot] = { title, at: now };
+    const m = { c, a: was.pic, b: held.pic, tex: null, pts: meltPoints(), at: 0, born: now,
+      ms: mixUi ? Math.max(MELT_MS, mixUi.endAt - now) : MELT_MS };
+    melts.set(img, m);
+    meltOld(m, img);                                               // before the new picture is painted
+    if (!meltRaf) meltRaf = requestAnimationFrame(meltFrame);
+  };
+  const meltPageArt = () => document.querySelector('ytmusic-player-page #song-image img');
+  const meltWatch = new MutationObserver(list => {
+    for (const r of list) {
+      const n = r.target;
+      if (n instanceof HTMLImageElement && (n === art || n.closest('#song-image'))) melt(n);
+    }
+  });
+  const MELT_WHAT = { attributes: true, attributeFilter: ['src'], subtree: true };
+  meltWatch.observe(art, MELT_WHAT);
+  // the player page is made by YTM, maybe after us, and it may swap its <img> for another one
+  const meltTimer = setInterval(() => {
+    const p = document.querySelector('ytmusic-player-page');
+    if (p && p !== meltPage) { meltPage = p; meltWatch.observe(p, MELT_WHAT); }
+    const img = meltPageArt();
+    if (img) melt(img);
+  }, 300);
+  const meltOff = () => {                                // amOff()
+    clearInterval(meltTimer);
+    meltWatch.disconnect();
+    cancelAnimationFrame(meltRaf);
+    for (const img of [...melts.keys()]) meltDrop(img);
+    meltStyle.remove();
+    meltGl?.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  };
   /* ---------- visualiser: the music as bars growing out of the player bar ---------- */
   // Reads the sound after the equalizer and spatial sound (audio.js; turning this on connects the audio the same way).
   // One canvas just behind the bar's edge that faces the page: up from a bar at the bottom or from a card in the sidebar,
@@ -3433,8 +4265,21 @@
     (settings.visColor === 2 || settings.visColor === 6 || (settings.visColor === 1 && settings.visArtN > 1));
   const visHex = n => [n >> 16 & 255, n >> 8 & 255, n & 255];
   // the gradient's colors ('rainbow', or [[r, g, b]]), or null for one plain color
+  const VIS_BLEND_MS = 2500;
+  let visBlend = null;                                   // { from, to: two colors each, t0, ms } while they blend
+  const visTwo = c => [c[0], c[1] || c[0].map(v => v + (255 - v) * 0.5 | 0)];
+  // one loop of four colors: the new pair comes in first, then the old pair gives way to it
+  const visBlendPalette = () => {
+    if (!visBlend) return null;
+    const { from, to, t0, ms } = visBlend, k = (performance.now() - t0) / ms;
+    if (k >= 1 || settings.visColor !== 1 || !settings.visBlend) { visBlend = null; visGradKey = ''; return null; }
+    const lerp = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u | 0), inK = Math.min(1, k / 0.3), outK = Math.max(0, (k - 0.7) / 0.3);
+    return [0, 1].map(i => lerp(from[i], to[i], outK)).concat([0, 1].map(i => lerp(from[i], to[i], inK)));
+  };
   const visPalette = () => {
     const c = settings.visColor;
+    const both = visBlendPalette();                      // two songs' colors, at a song change
+    if (both) return both;
     if (c === 2) return 'rainbow';
     if (c === 6) return Array.from({ length: settings.visGradN || 3 }, (_, i) => visHex(settings['visG' + i] | 0));
     if (c === 1 && visArt && settings.visArtN > 1) return visArt.slice(0, settings.visArtN);
@@ -3449,7 +4294,7 @@
   };
   // how much of the loop shows across the bars: a still gradient runs first color to last (no way back), a moving one
   // the whole loop
-  const visSpan = pal => +settings.visFlow || settings.visFlowMode === 1 ? 1 : pal === 'rainbow' ? 300 / 360 : (pal.length - 1) / pal.length;
+  const visSpan = pal => +settings.visFlow || settings.visFlowMode === 1 || visBlend ? 1 : pal === 'rainbow' ? 300 / 360 : (pal.length - 1) / pal.length;
   // the fill from p0 (t = 0) to p1, in the space g draws in now; mirror: from the middle out to both ends
   const visGrad = (g, pal, p0, p1, mirror) => {
     const wave = visWaving(), gr = g.createLinearGradient(p0[0], p0[1], p1[0], p1[1]), span = visSpan(pal), S = wave ? 48 : 32;
@@ -3497,14 +4342,11 @@
   // the cover's main colors, for Color: Album. Read from a small copy of the art (the art hosts allow it): its pixels
   // in 12 hue groups and one of grays, the most colorful counting most; the biggest groups, each made light enough to
   // see on a dark page. Only when the cover changes
-  const visArtColor = () => {
-    const src = !bar.classList.contains('am-idle') && art.src;
-    if (!src || src === visArtSrc) return;
-    visArtSrc = src;
+  // the colors of the image at src, most first ([[r, g, b]]), or null when it can't be read (also used by automix.js)
+  const coverColors = (src, done) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      if (visArtSrc !== src) return;
       try {
         const c = document.createElement('canvas');
         c.width = c.height = 32;
@@ -3523,15 +4365,29 @@
           o[0] += r * k; o[1] += gr * k; o[2] += b * k; o[3] += k;
         }
         const total = bk.reduce((a, o) => a + o[3], 0);
-        visArt = bk.filter(o => o[3] > total * 0.04).sort((a, b) => b[3] - a[3]).map(o => {
+        done(bk.filter(o => o[3] > total * 0.04).sort((a, b) => b[3] - a[3]).map(o => {
           const rgb = o.slice(0, 3).map(x => x / o[3]), lift = 220 / Math.max(1, ...rgb);
           return rgb.map(x => Math.min(255, x * lift) | 0);
-        });
-        visGradKey = '';
-      } catch { visArt = null; }
+        }));
+      } catch { done(null); }
     };
-    img.onerror = () => { if (visArtSrc === src) visArt = null; };
+    img.onerror = () => done(null);
     img.src = src;
+  };
+  const visArtColor = () => {
+    const src = !bar.classList.contains('am-idle') && art.src;
+    if (!src || src === visArtSrc) return;
+    visArtSrc = src;
+    coverColors(src, colors => {
+      if (visArtSrc !== src) return;
+      // Look > Blend visualiser colors: from the last cover's to this one's, over the crossfade when there is one
+      if (settings.visBlend && visArt && colors && settings.visColor === 1) {
+        const ms = mixUi ? Math.max(VIS_BLEND_MS, mixUi.endAt - performance.now()) : VIS_BLEND_MS;
+        visBlend = { from: visTwo(visArt), to: visTwo(colors), t0: performance.now(), ms };
+      }
+      visArt = colors;
+      visGradKey = '';
+    });
   };
 
   // under the bar and everything that grows out of it (the rail's tape, the peek): one below the lowest of them
@@ -3725,7 +4581,9 @@
       g.globalAlpha = a0;
     };
     const pal = visPalette(), flow = +settings.visFlow || 0, vert = settings.visGradDir === 1;
-    if (pal && flow) visPhase = (visPhase + flow * 0.04 * dt) % 1;      // Flow speed 1: once round in 25 s
+    // Flow speed 1: once round in 25 s. While two songs' colors blend it runs faster (in step with a crossfade's wave)
+    const rush = visBlend && settings.visColor === 1 ? Math.max(flow * 0.1, MIX_WAVE_SPEED * 1.5 / Math.max(1, len)) : 0;
+    if (pal && (flow || rush)) visPhase = (visPhase + (rush || flow * 0.04) * dt) % 1;
     const gEnds = vert ? [[0, depth], [0, 0]] : [[0, 0], [len, 0]], gMirror = !vert && !!settings.visMirror;
     if (pal && settings.visFlowMode === 1) {
       // Wave: the ripples age; a new one from the bar that jumped the most this frame, if it jumped fast enough (in
@@ -3754,7 +4612,7 @@
     let glowColor = color;
     if (pal) {
       // a still one is kept until something changes; a moving one is made again each frame (33 stops: cheap)
-      const gk = flow || visWaving() ? '' : [JSON.stringify(pal), len, depth, vert, gMirror].join('/');
+      const gk = flow || visBlend || visWaving() ? '' : [JSON.stringify(pal), len, depth, vert, gMirror].join('/');
       if (!gk || gk !== visGradKey || !visGradFill) { visGradFill = visGrad(g, pal, gEnds[0], gEnds[1], gMirror); visGradKey = gk; }
       color = visGradFill;
       glowColor = visMix(pal, visSpan(pal) / 2 - visPhase);
@@ -5469,6 +6327,9 @@
       color: #fff; white-space: nowrap; vertical-align: middle; font-weight: 700; font-size: calc(var(--am-brand-h) * .82);
       line-height: 1; letter-spacing: -.03em; }
     html.am-brand-on .am-brand { display: inline-flex; }
+    /* "Logo: Hidden": the picture, its link and our name; the menu button beside it stays */
+    html.am-nologo :is(ytmusic-nav-bar, tp-yt-app-drawer) :is(ytmusic-logo, a:has(img.logo), img.logo),
+    html.am-nologo ytmusic-nav-bar :is(.left-content, #left-content) a:has(img), html.am-nologo .am-brand { display: none !important; }
 
     /* the bar's 3-dot menu opens downward (bar at the top): it slides in from above (.am-menu-down, styles.js) */
   `;
@@ -5658,7 +6519,8 @@
     setVar(gFoot, 'bottom', SIDE_GAP + 'px');
   };
 
-  // Left / right + Full: how far the search must move right to start clear of the logo (0 if it already is). Measured
+  // how far the search moves. Left / right + Full: right, to start clear of the logo (0 if it already is). Logo hidden:
+  // to just after the menu button, into the room the logo left (negative: leftwards; a narrow header's icon stays). Measured
   // without the move on it now (taken back out of its rect), so the value doesn't feed on itself.
   let searchShift = 0;
   const searchClear = nav => {
@@ -5669,7 +6531,8 @@
     const s = sb.getBoundingClientRect();
     if (!end || !s.width) return searchShift;
     const natural = s.left - (parseFloat(getComputedStyle(sb).translate) || 0);    // the move on it now, whatever it is
-    searchShift = Math.max(0, Math.ceil(end + 16 - natural));
+    const move = Math.ceil(end + 16 - natural);
+    searchShift = settings.brand === 2 && !isMobile() && s.width >= 120 ? move : Math.max(0, move);
     return searchShift;
   };
   // left / right: the rail or the card, and the CSS for the space it needs. Returns that CSS.
@@ -5695,12 +6558,10 @@
       const space = w + 2 * gap, on = 'html.am-side-full:not(.am-fs)';
       const side = pos === 'left' ? 'left' : 'right';
       // the narrower header: its left part (menu button + logo) keeps its size, and the search is moved right as far
-      // as it needs to start clear of the logo (YTM places it for the full width; searchClear below measures it)
+      // as it needs to start clear of the logo (YTM places it for the full width; placeBar adds searchClear's move)
       css = `${on} :is(ytmusic-nav-bar, #nav-bar-background) { width: calc(100% - ${space}px) !important;
           ${pos === 'left' ? `translate: ${space}px 0 !important;` : ''} }
         ${on} ytmusic-nav-bar > :is(.left-content, #left-content) { flex-shrink: 0 !important; }`;
-      const shift = searchClear(nav);
-      if (shift) css += `\n${on} ytmusic-nav-bar ytmusic-search-box { translate: ${shift}px 0 !important; }`;
       css += `
         ${on} ytmusic-app-layout > :is([slot="content"], #content) { border-${side}: ${space}px solid transparent !important; }
         ${on} ytmusic-player-page { border-${side}: ${space}px solid transparent !important; box-sizing: border-box !important; }`;
@@ -5864,18 +6725,23 @@
       if (!sideFits()) { sideFallback = innerHeight; placeBar(); return; }   // too short: once more, at the bottom
     }
     else { setClass('am-side-in', false); sideEdgeLines(false); setClass('am-side-float', false); bar.classList.remove('am-rshort', 'am-rshorter'); }
+    if ((side && html.classList.contains('am-side-full')) || (settings.brand === 2 && !isMobile())) {
+      const shift = searchClear(navBar());
+      if (shift) css += `\nhtml:not(.am-fs) ytmusic-nav-bar ytmusic-search-box { translate: ${shift}px 0 !important; }`;
+    } else searchShift = 0;
     if (posStyle.textContent !== css) posStyle.textContent = css;
     if (!railRaf) railSync();                              // left / right: the rail's shape follows it (title-links.js)
   };
   addEventListener('resize', placeBar);
   placeBar();                    // a saved Top position applies at once, not on the first tick
 
-  /* the header's logo (setting "R1ytm logo"): YTM's logo is one picture, its red mark and then "Music". The picture
+  /* the header's logo (setting "Logo"): YTM's logo is one picture, its red mark and then "Music". The picture
      stays, cropped to the mark (a square at its left, at its own size: nothing of it is redrawn or scaled), and our
      "R1ytm" follows it in the same link (a click still goes home), in the page's own font. */
   let brandEl = null, brandH = 24;
   const syncBrand = () => {
-    const on = !!settings.brand;
+    setClass('am-nologo', settings.brand === 2);
+    const on = settings.brand === 1;
     setClass('am-brand-on', on);
     if (!on) return;
     const img = document.querySelector('ytmusic-nav-bar img.logo') ||
@@ -7322,6 +8188,7 @@
   };
   // YTM's logo at the top left (the "R1ytm logo" setting changes it): its link, with our name in it when on
   const tourLogo = () => {
+    if (settings.brand === 2) return null;               // hidden: nothing to point at
     const img = document.querySelector('ytmusic-nav-bar img.logo') || document.querySelector('ytmusic-nav-bar :is(.left-content, #left-content) a img');
     return img && (img.closest('a') || img);
   };
@@ -7443,30 +8310,31 @@
     // the visualiser in parts of a few rows each, side by side in the settings: each part fits on screen
     { id: 'visualiser', since: '2.0.0', ch: 'Visualiser', title: 'Visualiser',
       text: 'The music dances out of the bar. Pick a style.',
-      set: { cat: 'Look', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
+      set: { cat: 'Visualiser', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
       try: { text: 'Turn it on', done: () => !!settings.visualiser } },
     { id: 'visualiser-color', since: '2.0.0', ch: 'Visualiser', title: 'Its colors',
       text: "White, the cover's colors, a rainbow, your own gradient or glass.",
-      set: { cat: 'Look', rows: ['Color', 'Custom color', 'Gradient colors', 'Album colors'] }, also: () => [bar] },
+      set: { cat: 'Visualiser', rows: ['Color', 'Custom color', 'Gradient colors', 'Album colors'] }, also: () => [bar] },
     { id: 'visualiser-flow', since: '2.0.0', ch: 'Visualiser', title: 'Colors on the move',
       text: 'A gradient can flow along the bars or up them. Wave sends a ripple out from every jump.',
-      set: { cat: 'Look', rows: ['Gradient direction', 'Flow', 'Flow speed'] }, also: () => [bar] },
+      set: { cat: 'Visualiser', rows: ['Gradient direction', 'Flow', 'Flow speed'] }, also: () => [bar] },
     { id: 'visualiser-size', since: '2.0.0', ch: 'Visualiser', title: 'Its size',
       text: 'How many bars, how wide, how tall, how see-through.',
-      set: { cat: 'Look', rows: ['Count', 'Width', 'Height', 'Opacity'] }, also: () => [bar] },
+      set: { cat: 'Visualiser', rows: ['Count', 'Width', 'Height', 'Opacity'] }, also: () => [bar] },
     { id: 'visualiser-feel', since: '2.0.0', ch: 'Visualiser', title: 'Its shape',
       text: 'From the middle out, soft ends, a glow.',
-      set: { cat: 'Look', rows: ['From the middle', 'Pin the ends', 'Glow'] }, also: () => [bar] },
+      set: { cat: 'Visualiser', rows: ['From the middle', 'Pin the ends', 'Glow'] }, also: () => [bar] },
     { id: 'visualiser-motion', since: '2.0.0', ch: 'Visualiser', title: 'How it moves',
       text: "cava's smooth motion, Monstercat hills, and peaks that fall, fade or bounce.",
-      set: { cat: 'Look', rows: ['Smoothing', 'Shape', 'Peaks', 'Peak gravity', 'Frame rate'] }, also: () => [bar] },
+      set: { cat: 'Visualiser', rows: ['Smoothing', 'Shape', 'Peaks', 'Peak gravity', 'Frame rate'] }, also: () => [bar] },
 
     { id: 'presets', basic: true, since: '1.9.5', ch: 'Look', title: 'One-click looks',
       text: 'Try one. You can always come back.',
       set: { cat: 'Look', sub: 'Presets' }, also: () => [bar] },
-    { id: 'art', since: '1.9.5', ch: 'Look', title: 'Art and motion',
+    { id: 'art', since: '2.0.0', ch: 'Look', title: 'Art and motion',
       text: 'Sharper art, a glow from the cover, and how fast things move.',
-      set: { cat: 'Look', rows: ['High-quality art', 'Art circle', 'Animations', 'Animation speed'] } },
+      set: { cat: 'Look', rows: ['High-quality art', 'Art circle', 'Ripple covers between songs', 'Water ripple (instead of soft circles)', 'Animations',
+        'Animation speed'] } },
     { id: 'font', since: '1.5.0', ch: 'Look', title: 'Your font',
       text: 'From your device, Google Fonts or a file.',
       set: { cat: 'Font' }, also: () => [bar] },
@@ -7510,6 +8378,11 @@
       text: 'From 0.5× to 2×. Keep pitch off for nightcore.',
       set: { cat: 'Sound', rows: ['Speed', 'Keep pitch'] } },
 
+    { id: 'crossfade', since: '2.0.0', ch: 'Sound', title: 'Crossfade',
+      text: 'One song fades into the next. A glow on the progress line shows where it starts. Experimental.',
+      set: { cat: 'Sound', sub: 'Crossfade (experimental)' }, also: () => [bar],
+      try: { text: 'Turn it on', done: () => !!settings.automix } },
+
     { id: 'ai-songs', since: '2.0.0', ch: 'AI songs', title: 'AI songs',
       text: 'Mark them, skip them or hide them.',
       set: { cat: 'AI songs' } },
@@ -7539,10 +8412,10 @@
     { id: 'backup', since: '1.9.3', ch: 'More', title: 'Back up',
       text: 'Your whole setup in one file.',
       set: { cat: 'Misc', rows: ['Export settings', 'Import settings'] } },
-    { id: 'logo', since: '1.9.1', ch: 'More', title: 'The R1ytm logo',
-      text: 'Puts R1ytm next to the Music mark, top left.',
+    { id: 'logo', since: '2.0.0', ch: 'More', title: 'The logo',
+      text: 'Music, R1ytm, or hidden, so the search moves over.',
       when: () => !isMobile(),
-      set: { cat: 'Misc', rows: ['R1ytm logo'] }, also: () => [tourLogo()].filter(Boolean) },
+      set: { cat: 'Misc', rows: ['Logo'] }, also: () => [tourLogo()].filter(Boolean) },
     { id: 'extras', since: '1.9.1', ch: 'More', title: 'Small extras',
       text: 'Vinyl, a spinning record. Pop, a player page that grows out of the bar.',
       when: () => !isMobile(),
@@ -7737,7 +8610,7 @@
     const page = tour.pages[tour.i], s = page.step;
     if (!s || isMobile()) return [null];
     if (s.whole) return [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight, k: 0 }];
-    let main = null;
+    let main = null, edge = null;                      // edge: the settings' scroll box; its highlight stays inside
     if (s.set) {
       if (tour.found && setEl) {
         const nodes = tourSheetNodes(s.set);
@@ -7747,12 +8620,16 @@
         let dy = 0;
         if (goal && goal.box === box && Math.abs(box.scrollTop - goal.to) > 1 && !tour.userScrolled) dy = box.scrollTop - goal.to;
         else tour.scrollGoal = null;
-        main = tourRect(nodes, box && box.getBoundingClientRect(), dy);
+        edge = box && box.getBoundingClientRect();
+        main = tourRect(nodes, edge, dy);
       }
     } else if (s.target) main = tourRect(s.target());
     const isBar = s.target && !s.set && (s.target()[0] === bar || bar.contains(s.target()[0] || null));
     // settings rows sit 14 px inside their card: the ring goes just past the card's edge, with room above and below
     main = s.set ? tourPad(main, 16, 10) : tourPad(main);
+    // a whole page of the settings fills its box: the padding (and the ring's glow) must not spill over the panel
+    if (main && edge) Object.assign(main, { left: Math.max(main.left, edge.left + 5), top: Math.max(main.top, edge.top + 5),
+      right: Math.min(main.right, edge.right - 5), bottom: Math.min(main.bottom, edge.bottom - 5) });
     const out = [main && Object.assign(main, { k: isBar && formNow === 'rail' || s.target && s.target()[0] === bar ? 26 : 14 })];
     if (s.also && !tourIdle()) for (const n of s.also()) {
       const r = tourPad(tourRect([n]));
@@ -8000,7 +8877,9 @@
       const c = TOUR_CHAPTERS[ch] || { color: '#555', w: 1, h: 1 };
       const mine = steps.filter(p => p.ch === ch), k = mine.length, left = mine.filter(p => !done.has(p.step.id)).length, all = !left;
       const t = tile(ch, all ? 'Done' : left < k ? left + ' of ' + k + ' left' : k + (k === 1 ? ' step' : ' steps'), all ? 'am-tour-tdone' : '', c.color, partial ? 1 : c.w, c.h, c.icon,
-        () => tourRun(ix(p => p.ch === ch)));
+        // on from where Start (or an earlier visit) got to: only what has not been shown; a finished part runs again.
+        // ('play' goes before the bar's steps: seen, too, once they are)
+        () => tourRun(ix(p => p.ch === ch && (all || (!done.has(p.step.id) && !(p.step.id === 'play' && done.has('bar')))))));
       if (all) tourIcon(t, 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z', 'am-tour-tcheck');
       else if (mine.some(p => p.isNew)) el('span', 'am-tour-tnew', t).textContent = 'New';
     }
@@ -8017,6 +8896,7 @@
     el('span', null, hide).textContent = "Don't show this again";
     const showHide = () => { const on = store.get(TOUR_HIDE_KEY, '') === '1'; hide.setAttribute('aria-checked', String(on)); hide.classList.toggle('am-on', on); };
     showHide();
+    if (partial) tourButton(foot, 'All changes', 'am-tour-link', () => { endTour('later'); openChangelog('all'); });
     tourButton(foot, 'Later', 'am-tour-link', () => endTour('later')).title = 'Remind me on the next page load';
     tourButton(foot, 'Close', 'am-tour-link', () => endTour('skip'));
     if (!isMobile()) tourKeyHint(foot, [['← ↑ ↓ →', 'pick a tile'], ['Enter', 'open it']]);
@@ -8088,6 +8968,8 @@
   };
 
   // from: undefined = every step; a version = as an update from it would show; list = just these steps
+  // Settings > Misc > What's new (and its shortcut): the tour's page of what 2.0 added; the written list is linked from it
+  const openWhatsNew = () => startTour(undefined, tourValid().filter(s => cmpV(s.since, TOUR_FIRST) >= 0));
   const startTour = (from, list) => {
     if (zenEl || isFullscreen()) return;
     endTour('later');
@@ -8415,6 +9297,16 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '1.9999.0', name: '2.0-pre3', date: '2026-12-19', title: 'Crossfade between songs (experimental)', items: [
+      'Crossfade (Sound > Crossfade, off by default): a song fades out while the next one fades in, over 3 to 12 seconds. Pressing next gives a short one. It uses no extra data',
+      'At every song change the new cover slowly fades in through soft circles (or water ripples), and an Album-colored visualiser blends the two songs\' colors (switches in Look)',
+      'The visualiser has its own section in the settings',
+      'Misc > Header > Logo: Music, R1ytm or Hidden. Hidden moves the search into its place',
+      'A glow on the progress line, in the next cover\'s color, shows where the crossfade will start, once it is ready',
+      'While it crossfades, the progress completes and turns into a wave in the album\'s color',
+      'It goes through your equalizer and spatial sound. A song that fades out by itself is left to do so',
+      'Songs that are made to run into each other (live albums, mixes) are crossfaded too: turn it off for those',
+    ] },
     { v: '1.999.0', name: '2.0-pre2', date: '2026-12-17', title: 'Visualiser colours and motion, and a shorter tour', items: [
       'Visualiser motion now uses cava\'s maths and looks the same at any frame rate. New: Frame rate, Monstercat and Waves shapes, and Peaks that fall, fade or bounce',
       'Visualiser colours: your own gradient (2 to 8 colours) or one from the album cover, horizontal or vertical, with a flow speed and a Wave flow that ripples from every jump. Rainbow now moves. Pink is gone',
@@ -9640,7 +10532,7 @@
     { id: 'showBar', label: 'Show the bar (auto-hide)', def: 'Alt+Shift+KeyH', run: () => revealBar(3000) },
     { id: 'copyLink', label: 'Copy link to this song', def: 'Alt+Shift+KeyC', run: () => copyNowLink() },
     { id: 'settings', label: 'Open the settings', def: 'Alt+Shift+KeyS', run: () => openSettings() },
-    { id: 'whatsNew', label: "What's new", def: '', run: () => openChangelog('all') },
+    { id: 'whatsNew', label: "What's new", def: '', run: () => openWhatsNew() },
   ];
   const keys = (() => { try { return JSON.parse(store.get('am-keys', '{}')) || {}; } catch { return {}; } })();
   const keyOf = a => typeof keys[a.id] === 'string' ? keys[a.id] : a.def;
@@ -10049,6 +10941,9 @@
     const aCard = el('div', 'am-set-card', p);
     ui.toggle(aCard, 'High-quality art', () => settings.hqArt, v => { settings.hqArt = v; saveSettings(); syncHqArt(); });
     ui.toggle(aCard, 'Art circle', () => settings.artCircle, v => { settings.artCircle = v; saveSettings(); syncCircle(acSrc); });
+    ui.toggle(aCard, 'Ripple covers between songs', () => settings.coverMelt, v => { settings.coverMelt = v; saveSettings(); });
+    ui.toggle(aCard, 'Water ripple (instead of soft circles)', () => settings.coverWater, v => { settings.coverWater = v; saveSettings(); });
+    ui.toggle(aCard, 'Blend visualiser colors between songs', () => settings.visBlend, v => { settings.visBlend = v; saveSettings(); });
     // animations (helpers.js: motionK, dur(), motionCss(); applySettings sets them). The speed is dimmed while they are off
     el('div', 'am-set-subhead', p).textContent = 'Animations';
     const mCard = el('div', 'am-set-card', p);
@@ -10163,8 +11058,8 @@
     const v = video();
     if (v) {
       const st = songTime(), pct = st ? (st.cur / st.dur) * 100 : 0;
-      if (seeking === null) fill.style.width = pct + '%';
-      if (formNow === 'rail') { drawRing(); setProgress(pct); }
+      if (seeking === null && !mixUi) fill.style.width = pct + '%';      // automix.js shows its own during a crossfade
+      if (formNow === 'rail') { drawRing(); setProgress(mixUi ? mixUi.p : pct); }
       if (formNow === 'classic' || formNow === 'rail') {
         const tt = st ? mmss(st.cur) + ' / ' + mmss(st.dur) : '0:00 / 0:00';
         if (timeEl.textContent !== tt) timeEl.textContent = tt;
@@ -10354,6 +11249,8 @@
     searchGlass.remove();
     glassObs.disconnect();
     hqReset();
+    mixOff();
+    meltOff();
     soundOff();
     soundStyle.remove();
     visStop();
@@ -10369,7 +11266,7 @@
     edge.remove();
     rope.remove();
     document.documentElement.classList.remove('am-pos-' + posNow, 'am-in-header', 'am-top-float', 'am-search-open', 'am-dock',
-      'am-side', 'am-side-in', 'am-side-float', 'am-side-full', 'am-side-fallback', 'am-brand-on');
+      'am-side', 'am-side-in', 'am-side-float', 'am-side-full', 'am-side-fallback', 'am-brand-on', 'am-nologo');
     sideEdgeLines(false);
     document.documentElement.classList.remove('am-refract', 'am-easy-track', 'am-show-volpct', 'am-ah');
     refractDefs.remove();

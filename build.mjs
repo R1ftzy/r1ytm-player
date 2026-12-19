@@ -32,6 +32,8 @@ const SECTIONS = [
   'title-links',     // clickable title / artists / album
   'settings-panel',  // sidebar "r1ytm" entry -> settings panel
   'audio',           // equalizer (tone pad) and spatial sound
+  'automix',         // crossfade between songs
+  'cover-melt',      // the old cover melts into the new one
   'visualiser',      // the music as bars growing out of the player bar
   'ai',              // AI songs: mark, skip or hide songs by AI artists
   'look',            // custom font + custom background
