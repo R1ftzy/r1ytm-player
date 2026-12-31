@@ -6,6 +6,9 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '1.99992.0', name: '2.0-pre5', date: '2026-12-19', title: 'What is new, in the tour', items: [
+      'After an update, the tour\'s What\'s new page comes up instead of the old popup',
+    ] },
     { v: '1.9999.0', name: '2.0-pre3', date: '2026-12-19', title: 'Crossfade between songs (experimental)', items: [
       'Crossfade (Sound > Crossfade, off by default): a song fades out while the next one fades in, over 3 to 12 seconds. Pressing next gives a short one. It uses no extra data',
       'At every song change the new cover slowly fades in through soft circles (or water ripples), and an Album-colored visualiser blends the two songs\' colors (switches in Look)',
@@ -254,10 +257,13 @@
     let tries = 0;
     const show = () => {
       // wait while something else covers the page or the tab is in the background (up to about 10 minutes)
-      if (tourDue() && tourUnseen().length) { store.set(SEEN_KEY, VERSION); return; }      // tour.js shows what is new instead
+      if (tourDue()) { store.set(SEEN_KEY, VERSION); return; }            // tour.js is coming up on this load anyway
       if (zenEl || setEl || clEl || gmEl || tourEl || document.hidden) { if (++tries < 300) setTimeout(show, 2000); return; }
       store.set(SEEN_KEY, VERSION);
-      openChangelog(entries);
+      // an update that brought things the tour can show gets the tour's "What's new" page; one of fixes only (or a
+      // screen with none of those steps) the written list
+      if (tourValid().some(s => cmpV(s.since, seen || '0') > 0)) openWhatsNew();
+      if (!tourEl) openChangelog(entries);
     };
     setTimeout(show, 1500);
   };
