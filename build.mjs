@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds every copy of the script from src/.
 //
-//   src/*.js (edit these)  ->  extension/content.js
+//   src/*.js, plugins/*.js (edit these)  ->  extension/content.js
 //                          ->  r1ytm.user.js   (committed; the README links to it for userscript installs)
 //
 // The src files are NOT separate modules: they are joined, in the order of
@@ -9,6 +9,9 @@
 // So a const/let/function in one file is visible in every later file (and in
 // earlier ones once the code runs), exactly as in the old single file. Order
 // matters: a top-level statement can only use a const/let from a file above it.
+//
+// plugins/*.js are the plugins that come with r1ytm. Each is one r1ytm.plugins.add({ ... }), the same as anyone would
+// write it. They go after all of src, outside its scope: a plugin only has the API (r1ytm), nothing internal.
 //
 // The version comes from extension/manifest.json.
 //
@@ -45,6 +48,7 @@ const SECTIONS = [
   'hqart',           // high-quality art (off by default)
   'tour',            // the feature tour (before keys and changelog: see tour.js)
   'changelog',       // "What's new" popup after an update
+  'mobile',          // "Not made for mobile", when the window is that narrow
   'backup',          // export / import every setting as one file
   'share',           // copy links (Discord embeds) + the toast note at the bar
   'prompts',         // auto-switch for YTM's "Listen on this device?" prompt
@@ -52,7 +56,12 @@ const SECTIONS = [
   'autohide',        // auto-hide bar
   'keys',            // keyboard shortcuts + command palette (Ctrl+K)
   'themes',          // theme presets (settings page "Look")
+  'features',        // the features that are plugins (visualiser, zen, AI songs, sound...): installed, on, deleted
   'sync-loop',       // the interval that keeps everything in sync + teardown
+  'api',             // for user scripts and the console: player, settings, events
+  'manager',         // talks to r1ytm Plugins, the plugin manager (an extension of its own)
+  'plugin-page',     // the Plugins page of the settings
+  'plugins',         // plugins, their menu items / buttons / commands, and window.r1ytm (last: it appears once everything works)
 ];
 
 // the version (from the manifest) goes into the script as VERSION, for the "What's new" popup (src/changelog.js)
@@ -62,12 +71,13 @@ const PROLOGUE = `// Apple Music-style bar for YouTube Music
 // Browser extension content script (Chrome + Firefox).
 // Injected on https://music.youtube.com/* only.
 (() => {
-  'use strict';
+'use strict';
+const r1ytm = (() => {
   const VERSION = '${version}';
   const VERSION_NAME = '${versionName}';
 
 `;
-const EPILOGUE = '})();\n';
+const EPILOGUE = '  return shippedPlugins;\n})();\n';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const p = f => join(root, f);
@@ -87,7 +97,9 @@ const parts = SECTIONS.map(n => {
   const t = readFileSync(p(`src/${n}.js`), 'utf8');
   return t.endsWith('\n') ? t : t + '\n';
 });
-const content = PROLOGUE + parts.join('') + EPILOGUE;
+const shipped = readdirSync(p('plugins')).filter(f => f.endsWith('.js')).sort()
+  .map(f => `\n/* ---------- plugins/${f} ---------- */\n(() => {\n${readFileSync(p(`plugins/${f}`), 'utf8').trimEnd()}\n})();\n`);
+const content = PROLOGUE + parts.join('') + EPILOGUE + shipped.join('') + '})();\n';
 
 const header = `// ==UserScript==
 // @name         r1ytm

@@ -6,6 +6,15 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '2.0.0', date: '2027-01-01', title: '2.0: plugins, and an API for your own scripts', items: [
+      'Plugins, on a page of their own in the settings. Get more, and delete the ones you don\'t use, with the new r1ytm Plugins extension',
+      'New: Trash bin (never play a song again) and A-B loop (repeat part of a song)',
+      'The visualiser, Zen mode, AI songs, the equalizer, spatial sound, crossfade and vinyl are plugins now. Their settings are where they were, and on the Plugins page too',
+      'Anyone can make a plugin: menu items, bar buttons, shortcuts and settings',
+      'The API: window.r1ytm has the song, the player, events, every setting and every shortcut action. Type r1ytm.help() in the console to start',
+      'Settings export and import include your plugins\' settings and data',
+      'A warning when YouTube Music shows its mobile version: r1ytm is made for desktop',
+    ] },
     { v: '1.99992.0', name: '2.0-pre5', date: '2026-12-19', title: 'What is new, in the tour', items: [
       'After an update, the tour\'s What\'s new page comes up instead of the old popup',
     ] },
@@ -258,7 +267,7 @@
     const show = () => {
       // wait while something else covers the page or the tab is in the background (up to about 10 minutes)
       if (tourDue()) { store.set(SEEN_KEY, VERSION); return; }            // tour.js is coming up on this load anyway
-      if (zenEl || setEl || clEl || gmEl || tourEl || document.hidden) { if (++tries < 300) setTimeout(show, 2000); return; }
+      if (zenEl || setEl || clEl || gmEl || tourEl || mobEl || document.hidden) { if (++tries < 300) setTimeout(show, 2000); return; }
       store.set(SEEN_KEY, VERSION);
       // an update that brought things the tour can show gets the tour's "What's new" page; one of fixes only (or a
       // screen with none of those steps) the written list

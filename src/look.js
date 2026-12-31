@@ -18,6 +18,7 @@
     return {
       get: k => run('readonly', s => s.get(k)),
       set: (k, v) => run('readwrite', s => s.put(v, k)),
+      del: k => run('readwrite', s => s.delete(k)),
       // the whole database gone (Misc > Remove all r1ytm data): closed first, so nothing holds it open
       wipe: () => (dbp || Promise.resolve(null)).then(db => db && db.close(), () => {}).then(() => new Promise(res => {
         dbp = Promise.reject(new Error('wiped'));
@@ -589,6 +590,5 @@
       ui.toggle(bBody, 'Remove header shadow', () => look.noArtistShade, v => { look.noArtistShade = v; saveLook(); applyArtist(); });
     };
     renderBg();
-    return () => { fSeg(); renderFont(false); bSeg(); renderBg(); };
   };
 

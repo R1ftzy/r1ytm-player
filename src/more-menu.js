@@ -410,7 +410,7 @@
       m.style.left = left + 'px';
       m.style.transformOrigin = `${Math.round(b.left + b.width / 2 - left)}px ${down ? '0' : '100%'}`;
     };
-    const m0 = buildMenu(anchor, menuModel(), head, place);
+    const m0 = buildMenu(anchor, apiMenu(menuModel(), nowTarget()), head, place);      // apiMenu: plugins' items (plugins.js)
     syncMenuWithYt(menuEl, m0);
   };
 

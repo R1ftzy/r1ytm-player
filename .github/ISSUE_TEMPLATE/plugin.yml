@@ -1,0 +1,48 @@
+name: Submit a plugin
+description: Made a plugin for r1ytm? Send it here.
+title: "Plugin: My plugin"
+labels: [plugin]
+body:
+  - type: textarea
+    id: code
+    attributes:
+      label: Your plugin
+      description: Replace this with yours. [The guide](https://r1ftzy.github.io/projects/r1ytm/make-a-plugin) has everything a plugin can do.
+      render: js
+      value: |
+        r1ytm.plugins.add({
+          id: 'my-plugin',
+          name: 'My plugin',
+          about: 'What it does, in a few words',
+          version: '1.0.0',
+          author: 'Your name',
+          color: '#61dafb',
+          // cover: [ ... ] pixel art, optional
+
+          start(r1) {
+            r1.bar.addButton({
+              icon: 'ff',
+              label: '10 seconds ahead',
+              run: () => r1.player.seek(r1.player.time + 10),
+            });
+          },
+        });
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      value: |
+        How to use it:
+
+        Tested in: Chrome / Firefox
+
+        Screenshot:
+  - type: checkboxes
+    id: license
+    attributes:
+      label: License
+      options:
+        - label: I made this, and it can be in r1ytm's plugin store under the MIT license.
+          required: true

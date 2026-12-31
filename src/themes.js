@@ -197,7 +197,7 @@
     ui.toggle(aCard, 'Art circle', () => settings.artCircle, v => { settings.artCircle = v; saveSettings(); syncCircle(acSrc); });
     ui.toggle(aCard, 'Ripple covers between songs', () => settings.coverMelt, v => { settings.coverMelt = v; saveSettings(); });
     ui.toggle(aCard, 'Water ripple (instead of soft circles)', () => settings.coverWater, v => { settings.coverWater = v; saveSettings(); });
-    ui.toggle(aCard, 'Blend visualiser colors between songs', () => settings.visBlend, v => { settings.visBlend = v; saveSettings(); });
+    if (featHere('visualiser')) ui.toggle(aCard, 'Blend visualiser colors between songs', () => settings.visBlend, v => { settings.visBlend = v; saveSettings(); });
     // animations (helpers.js: motionK, dur(), motionCss(); applySettings sets them). The speed is dimmed while they are off
     el('div', 'am-set-subhead', p).textContent = 'Animations';
     const mCard = el('div', 'am-set-card', p);

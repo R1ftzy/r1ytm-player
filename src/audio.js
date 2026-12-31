@@ -240,38 +240,47 @@
 
   const buildSoundSettings = p => {
     el('div', 'am-set-group', p).textContent = 'Sound';
-    el('div', 'am-set-subhead', p).textContent = 'Equalizer';
+    if (featHere('equalizer')) buildEqSettings(p);           // plugins (features.js): only while they are installed
+    if (featHere('spatial-sound')) buildSpatialSettings(p);
+  };
+  const cantSound = card => { el('div', 'am-set-note', card).textContent = "This browser can't process the audio"; };
+  const saveSound = () => { saveSettings(); applySound(); };
+  // own: on the plugin's own page, which has its name and switch already. Both return what shows the values again
+  const buildEqSettings = (p, own) => {
+    if (!own) el('div', 'am-set-subhead', p).textContent = 'Equalizer';
     const card = el('div', 'am-set-card', p);
-    if (!canSound) { el('div', 'am-set-note', card).textContent = "This browser can't process the audio"; return; }   // speed etc. still follow
-    const save = () => { saveSettings(); applySound(); };
+    if (!canSound) { cantSound(card); return () => {}; }     // speed etc. still follow
     let showPad = null, showPreset = null, words = null, eqRow = null;
     const refresh = () => {
       words.textContent = eqWords(settings.eqX, settings.eqY);
       showPreset();
-      const sw = eqRow.querySelector('.am-set-switch');
-      sw.classList.toggle('am-on', !!settings.eqOn);
-      sw.setAttribute('aria-checked', String(!!settings.eqOn));
+      const sw = eqRow && eqRow.querySelector('.am-set-switch');
+      if (sw) { sw.classList.toggle('am-on', !!settings.eqOn); sw.setAttribute('aria-checked', String(!!settings.eqOn)); }
       card.classList.toggle('am-eq-off', !settings.eqOn);
     };
-    eqRow = ui.toggle(card, 'Equalizer', () => settings.eqOn, v => { settings.eqOn = v; save(); refresh(); });
+    if (!own) eqRow = ui.toggle(card, 'Equalizer', () => settings.eqOn, v => { settings.eqOn = v; saveSound(); refresh(); });
     showPad = eqPad(card, refresh);
     words = el('div', 'am-eq-words', card);
     const chips = el('div', 'am-set-row am-eq-chips', card);
     showPreset = ui.seg(chips, EQ_PRESETS.map((q, i) => [q[0], i]),
       () => EQ_PRESETS.findIndex(q => q[1] === settings.eqX && q[2] === settings.eqY),
-      i => { settings.eqX = EQ_PRESETS[i][1]; settings.eqY = EQ_PRESETS[i][2]; settings.eqOn = 1; save(); showPad(); refresh(); }, 'am-set-wide');
+      i => { settings.eqX = EQ_PRESETS[i][1]; settings.eqY = EQ_PRESETS[i][2]; settings.eqOn = 1; saveSound(); showPad(); refresh(); }, 'am-set-wide');
     const wide = el('div', 'am-set-row am-set-inline', card);
     el('div', 'am-set-label', wide).textContent = 'Range';
-    ui.seg(wide, [['Broad', 0], ['Focused', 1]], () => settings.eqFocus, v => { settings.eqFocus = v; save(); });
+    const showWide = ui.seg(wide, [['Broad', 0], ['Focused', 1]], () => settings.eqFocus, v => { settings.eqFocus = v; saveSound(); });
     refresh();
-
-    el('div', 'am-set-subhead', p).textContent = 'Spatial sound';
+    return () => { showPad(); showWide(); refresh(); };
+  };
+  const buildSpatialSettings = (p, own) => {
+    if (!own) el('div', 'am-set-subhead', p).textContent = 'Spatial sound';
     const s = el('div', 'am-set-card', p);
-    ui.toggle(s, 'Spatial sound', () => settings.spatialOn, v => { settings.spatialOn = v; save(); dim(); });
-    const wRow = ui.range(s, 'Width', 0, 100, 5, '%', () => settings.spatialWidth, v => { settings.spatialWidth = v; save(); });
-    const rRow = ui.range(s, 'Room', 0, 100, 5, '%', () => settings.spatialRoom, v => { settings.spatialRoom = v; save(); });
+    if (!canSound) { cantSound(s); return () => {}; }
+    if (!own) ui.toggle(s, 'Spatial sound', () => settings.spatialOn, v => { settings.spatialOn = v; saveSound(); dim(); });
+    const wRow = ui.range(s, 'Width', 0, 100, 5, '%', () => settings.spatialWidth, v => { settings.spatialWidth = v; saveSound(); });
+    const rRow = ui.range(s, 'Room', 0, 100, 5, '%', () => settings.spatialRoom, v => { settings.spatialRoom = v; saveSound(); });
     const dim = () => { for (const r of [wRow, rRow]) r.classList.toggle('am-set-dim', !settings.spatialOn); };
     dim();
+    return dim;
   };
 
   const soundStyle = el('style', null, document.head);

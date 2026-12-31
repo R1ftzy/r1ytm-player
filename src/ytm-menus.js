@@ -92,7 +92,7 @@
     // Share opens our link popup (share.js); "More" in it runs YTM's own Share item
     const share = target && model.tiles.find(x => /^share/i.test(x.label));
     if (share) { const ytShare = share.run; Object.assign(share, { keep: true, run: () => openCopyPopup(target, false, ytShare) }); }
-    buildMenu(anchor, model, head, place);
+    buildMenu(anchor, apiMenu(model, target), head, place);                // apiMenu: plugins' items (plugins.js)
     menuTrigger = t.el;
   };
 

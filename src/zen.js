@@ -16,7 +16,7 @@
   const ZEN_FADE_MS = 450;                       // fade to black; the text then cuts in hard, like a title card
   const ZEN_BLOCKED_ACTIONS = ['previoustrack', 'seekto', 'seekbackward', 'seekforward'];   // next stays allowed
 
-  GUIDE.unshift({ label: 'Zen', tip: 'Zen mode: lock the music for a while', icon: P_ZEN, open: () => openZen() });
+  GUIDE.unshift({ label: 'Zen', tip: 'Zen mode: lock the music for a while', icon: P_ZEN, open: () => openZen(), when: () => featOn(featOf('zen')) });
 
   /* fonts: a tall, tight, high-contrast heavy serif and a condensed bold grotesque. The condensed (wdth axis) serif is
      tried first, with a hairline stroke to thicken its thin strokes a little; if only a normal-width serif loads, the

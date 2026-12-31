@@ -109,10 +109,10 @@
       if (c) recording.done(c);
       return;
     }
-    if (zenEl || setEl || palEl || typing(e)) return;
+    if (mobEl || zenEl || setEl || palEl || typing(e)) return;
     const c = comboOf(e);
     if (!c) return;
-    const a = ACTIONS.find(x => keyOf(x) === c);
+    const a = liveActions().find(x => keyOf(x) === c);
     if (!a) return;
     e.preventDefault();
     e.stopPropagation();
@@ -122,12 +122,12 @@
     kickState();
   }, true);
 
-  /* the Shortcuts page of the settings (built by openSettings, after Font / Background); returns a redraw function */
+  /* the Shortcuts page of the settings (built by openSettings, after Font / Background) */
   const buildKeySettings = p => {
     el('div', 'am-set-group', p).textContent = 'Shortcuts';
     el('div', 'am-set-subhead', p).textContent = 'Click a key, then press the new keys. Backspace: none. Esc: cancel';
     const card = el('div', 'am-set-card', p);
-    const rows = ACTIONS.map(a => {
+    const rows = liveActions().map(a => {
       const row = el('div', 'am-set-row am-set-inline', card);
       const lt = el('div', 'am-set-ltext', row);
       el('div', 'am-set-label', lt).textContent = a.label;
@@ -144,7 +144,7 @@
             recording = null;
             chip.classList.remove('am-key-rec');
             if (c !== null) {
-              const other = c && ACTIONS.find(x => x !== a && keyOf(x) === c);
+              const other = c && liveActions().find(x => x !== a && keyOf(x) === c);
               if (other) { keys[other.id] = ''; note.textContent = 'Taken from “' + other.label + '”'; }
               keys[a.id] = c;
               saveKeys();
@@ -156,7 +156,6 @@
       show();
       return show;
     });
-    return () => rows.forEach(f => f());
   };
 
   /* the command palette: every action above, every setting choice / switch, and the bar layouts. Type to filter;
@@ -168,9 +167,9 @@
     if (s.change && was !== v) s.change();
   };
   const paletteCommands = () => {
-    const out = ACTIONS.filter(a => a.id !== 'palette').map(a => ({ label: a.label, hint: showCombo(keyOf(a)) === 'None' ? '' : showCombo(keyOf(a)), run: a.run }));
+    const out = liveActions().filter(a => a.id !== 'palette').map(a => ({ label: a.label, hint: showCombo(keyOf(a)) === 'None' ? '' : showCombo(keyOf(a)), run: a.run }));
     for (const s of SETTINGS) {
-      if (!s.group || (s.disabled && s.disabled()) || ACTIONS.some(a => a.flip === s.key)) continue;
+      if (!s.group || !settingHere(s) || (s.disabled && s.disabled()) || ACTIONS.some(a => a.flip === s.key)) continue;
       const where = s.group + (s.sub ? ' › ' + s.sub : '');
       if (s.type === 'choice') for (const [t, v] of s.options) {
         out.push({ label: s.label + ': ' + t, hint: where, on: settings[s.key] === v, run: () => { applySetting(s, v); toast(s.label + ': ' + t); } });

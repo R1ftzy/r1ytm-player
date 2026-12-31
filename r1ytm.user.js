@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         r1ytm
 // @namespace    r1ytm
-// @version      1.99992.0
+// @version      2.0.0
 // @description  A floating, Apple Music-style control bar for YouTube Music.
 // @match        https://music.youtube.com/*
 // @grant        none
@@ -13,9 +13,10 @@
 // Browser extension content script (Chrome + Firefox).
 // Injected on https://music.youtube.com/* only.
 (() => {
-  'use strict';
-  const VERSION = '1.99992.0';
-  const VERSION_NAME = '2.0-pre5';
+'use strict';
+const r1ytm = (() => {
+  const VERSION = '2.0.0';
+  const VERSION_NAME = '2.0.0';
 
   /* ---------- settings ---------- */
   const PLAYER_PAGE_BAR_SPACE = '88px';          // space the player page keeps free for the bar until it's measured (follows the bar size)
@@ -121,7 +122,6 @@
   // so fall back to the player page and finally to the whole document
   const SCOPES = [...ROOTS, 'ytmusic-player-page', ''];
   const q = sel => { for (const r of SCOPES) { const e = document.querySelector(`${r} ${sel}`.trim()); if (e) return e; } return null; };
-  const qa = sel => { for (const r of SCOPES) { const l = document.querySelectorAll(`${r} ${sel}`.trim()); if (l.length) return [...l]; } return []; };
   const CTRL = { PlayPause: '.play-pause-button', Next: '.next-button', Previous: '.previous-button', Repeat: '.repeat', Shuffle: '.shuffle' };
   // a YTM element found once and used again while it is still in the page (the lookups go through up to 5 places, and
   // the loop asks for them 4 times a second). Looked up again at least once a second anyway: after a layout change YTM
@@ -984,7 +984,7 @@
       m.style.left = left + 'px';
       m.style.transformOrigin = `${Math.round(b.left + b.width / 2 - left)}px ${down ? '0' : '100%'}`;
     };
-    const m0 = buildMenu(anchor, menuModel(), head, place);
+    const m0 = buildMenu(anchor, apiMenu(menuModel(), nowTarget()), head, place);      // apiMenu: plugins' items (plugins.js)
     syncMenuWithYt(menuEl, m0);
   };
 
@@ -1082,7 +1082,7 @@
     // Share opens our link popup (share.js); "More" in it runs YTM's own Share item
     const share = target && model.tiles.find(x => /^share/i.test(x.label));
     if (share) { const ytShare = share.run; Object.assign(share, { keep: true, run: () => openCopyPopup(target, false, ytShare) }); }
-    buildMenu(anchor, model, head, place);
+    buildMenu(anchor, apiMenu(model, target), head, place);                // apiMenu: plugins' items (plugins.js)
     menuTrigger = t.el;
   };
 
@@ -2294,23 +2294,22 @@
     { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0 },
     // share.js: the format "Copy link" uses (the others are one click further in the menu)
     { group: 'Misc', sub: 'Sharing', key: 'copyFormat', type: 'choice', label: 'Copy link as',
-      options: [['YouTube', 0], ['YT Music', 1], ['Short', 2], ['Koutube', 3], ['Markdown', 4]], min: 0, max: 4, def: 0,
-      note: () => 'YouTube plays in Discord. Koutube: richer preview, third-party' },
+      options: [['YouTube', 0], ['YT Music', 1], ['Short', 2], ['Koutube', 3], ['Markdown', 4]], min: 0, max: 4, def: 0 },
     // prompts.js: press "Switch" on YTM's false "Listen on this device?" prompt
     { group: 'Sound', sub: 'YouTube Music prompts', key: 'autoSwitch', type: 'toggle', label: 'Switch to this device automatically',
       min: 0, max: 1, def: 0, change: () => syncPromptWatch(),
-      note: () => 'Answers “Listen on this device?” with Switch. If someone else really uses your account, this stops their music' },
+      note: () => 'Stops the music of anyone else using your account' },
     // backup.js: one file with every setting, to move them to another browser or device
     { group: 'Misc', sub: 'Backup', key: 'backupExport', type: 'action', label: 'Export settings', button: 'Export',
       min: 0, max: 0, def: 0, run: (b, note) => exportSettings(note) },
     { group: 'Misc', sub: 'Backup', key: 'backupImport', type: 'action', label: 'Import settings', button: 'Import',
       min: 0, max: 0, def: 0, run: (b, note) => importSettings(note),
-      note: () => { const m = backupMsg; backupMsg = ''; return m || 'Replaces every setting with the ones in the file'; } },
-    // vinyl.js
+      note: () => { const m = backupMsg; backupMsg = ''; return m || 'Replaces your settings'; } },
     // backup.js: every trace of r1ytm on this browser, then a reload
     { group: 'Misc', sub: 'Your data', key: 'wipeAll', type: 'action', label: 'Remove all r1ytm data', button: 'Remove',
       min: 0, max: 0, def: 0, run: (b, note) => wipeAll(b, note),
-      note: () => 'Every setting, preset, font, background, shortcut and AI mark on this browser. The page reloads' },
+      note: () => 'Presets, fonts and plugin data too. Reloads the page' },
+    // vinyl.js
     { group: 'Misc', sub: 'Experimental', key: 'vinyl', type: 'toggle', label: 'Vinyl', min: 0, max: 1, def: 0 },
     { group: 'Misc', sub: 'Experimental', key: 'vinylSpin', type: 'choice', label: 'Spin',
       options: [['Still', 0], ['Slow', 1], ['Medium', 2], ['33⅓ rpm', 3]], min: 0, max: 3, def: 1, dep: 'vinyl',
@@ -2353,8 +2352,8 @@
   ];
   // A row's group is its category (a page in the Modern layout); sub splits a category into cards with a small
   // heading. Rows are gathered by group and sub wherever they are in the list, so order only matters inside a card.
-  const LATE_GROUPS = ['Zen', 'Misc'];
-  const OWN_GROUPS = ['Sound', 'Visualiser'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
+  const LATE_GROUPS = ['Zen', 'Misc'];               // these groups go at the end of the panel, after the look groups
+  const OWN_GROUPS = ['Sound', 'Visualiser'];        // pages built by their own files; their rows from here go inside them
   // Better Lyrics (a separate extension) adds its stylesheet links and an empty overlay div to the page on load,
   // whether or not lyrics are shown. Its own scripts are in an isolated world, so the page is all we can see.
   const hasBetterLyrics = () => !!document.querySelector('link[id^="blyrics-style-"], #blyrics-ad-overlay, #blyrics-wrapper');
@@ -2535,6 +2534,7 @@
 
   let setEl = null;
   let setCat = '';                     // Modern layout: the category shown (kept between openings)
+  let setPages = null;                 // of the open panel: { again(), from(n), hold(n, at) }, see openSettings
   // the panel built again in place (after the layout setting changes), without the open animation
   const rebuildSettings = () => {
     if (!setEl) return;
@@ -2550,25 +2550,8 @@
     s.classList.add('am-set-out');
     setTimeout(() => s.remove(), dur(180));
   };
-  const openSettings = quiet => {
-    if (setEl) return;
-    closeMenu();
-    const back = el('div', 'am-set-back' + (quiet === true ? ' am-set-quiet' : ''), document.body);
-    const p = el('div', 'am-set', back);
-    p.setAttribute('role', 'dialog');
-    p.setAttribute('aria-label', 'r1ytm settings');
-
-    const head = el('div', 'am-set-head', p);
-    const lg = el('div', 'am-set-logo', head);
-    lg.append(ytLogo());
-    const ht = el('div', 'am-set-htext', head);
-    el('div', 'am-set-title', ht).textContent = 'r1ytm';
-    tourHint(head);                                    // tour.js: "finish the tour", until it is done
-    const x = el('button', 'am-set-x', head);
-    x.title = 'Close';
-    x.append(svg(P_CLOSE));
-    x.addEventListener('click', closeSettings);
-
+  // rows of SETTINGS, put in p: for the panel (buildPages) and for a plugin's page (plugin-page.js)
+  const settingRows = p => {
     const ranges = [], deps = [];
     // a row whose dep is off (or not available) is dimmed
     // dep: a setting's key (dimmed while it is off), or a function (dimmed while it gives false)
@@ -2733,7 +2716,7 @@
     const addGroups = (list, noHead) => {
       const groups = new Map();                 // group -> sub -> rows, in order of first appearance
       for (const s of list) {
-        if (!s.group) continue;
+        if (!s.group || !settingShown(s)) continue;
         if (!groups.has(s.group)) groups.set(s.group, new Map());
         const subs = groups.get(s.group), k = s.sub || '';
         if (!subs.has(k)) subs.set(k, []);
@@ -2749,9 +2732,18 @@
         }
       }
     };
+    // the values again, after they were changed from somewhere else
+    const refresh = () => { ranges.forEach(f => f()); showDeps(); };
+    return { addRow, addGroups, refresh, get sizeCard() { return sizeCard; } };
+  };
+  // every page of the settings, put in p one after the other: a heading (.am-set-group) and its cards. A plugin's settings
+  // are where they belong and only there while it is installed (features.js: settingShown); one a script or plugins/ added
+  // has a page of its own. keepPlugins: only the heading of the Plugins page, which is not built again (openSettings)
+  const buildPages = (p, keepPlugins) => {
+    const kit = settingRows(p), { addGroups } = kit;
     addGroups(SETTINGS.filter(s => !LATE_GROUPS.includes(s.group) && !OWN_GROUPS.includes(s.group)));
     // bar layout (full / compact / classic), in the size card
-    const lay = el('div', 'am-set-row am-set-inline', sizeCard);
+    const lay = el('div', 'am-set-row am-set-inline', kit.sizeCard);
     el('span', 'am-set-label', lay).textContent = 'Bar layout';
     const seg = el('div', 'am-set-seg', lay);
     const segBtns = [['Full', 'full'], ['Compact', 'compact'], ['Classic', 'classic']].map(([t, mode]) => {
@@ -2764,13 +2756,34 @@
     showSeg();
     buildSoundSettings(p);                         // Sound: equalizer, spatial (audio.js)
     addGroups(SETTINGS.filter(s => s.group === 'Sound'), true);    // then speed and the prompts
-    buildAiSettings(p);                            // AI songs (ai.js)
+    if (featHere('ai-songs')) buildAiSettings(p);  // AI songs (ai.js)
     buildThemeSettings(p);                         // Look: presets, art, animations (themes.js)
-    const lookRefresh = buildLookSettings(p);      // Font + Background groups
+    buildLookSettings(p);                          // Font + Background groups
     addGroups(SETTINGS.filter(s => s.group === 'Visualiser'));      // its own section
-    const keysRefresh = buildKeySettings(p);       // Shortcuts (keys.js)
+    buildAddedSettings(p);                         // the plugins that were added (plugin-page.js)
+    if (keepPlugins) el('div', 'am-set-group', p).textContent = 'Plugins'; else buildPluginSettings(p);
+    buildKeySettings(p);                           // Shortcuts (keys.js)
     addGroups(SETTINGS.filter(s => LATE_GROUPS.includes(s.group)));
-    showDeps();
+    kit.refresh();
+  };
+  const openSettings = quiet => {
+    if (setEl) return;
+    closeMenu();
+    const back = el('div', 'am-set-back' + (quiet === true ? ' am-set-quiet' : ''), document.body);
+    const p = el('div', 'am-set', back);
+    p.setAttribute('role', 'dialog');
+    p.setAttribute('aria-label', 'r1ytm settings');
+
+    const head = el('div', 'am-set-head', p);
+    const lg = el('div', 'am-set-logo', head);
+    lg.append(ytLogo());
+    const ht = el('div', 'am-set-htext', head);
+    el('div', 'am-set-title', ht).textContent = 'r1ytm';
+    tourHint(head);                                    // tour.js: "finish the tour", until it is done
+    const x = el('button', 'am-set-x', head);
+    x.title = 'Close';
+    x.append(svg(P_CLOSE));
+    x.addEventListener('click', closeSettings);
 
     const foot = el('div', 'am-set-foot', p);
     const reset = el('button', 'am-set-btn', foot);
@@ -2783,8 +2796,7 @@
       applyMode('full');
       placeBar();
       hideBase();
-      ranges.forEach(f => f());
-      showSeg();
+      featGuard();                                 // a deleted plugin stays deleted (features.js)
       // font / background back to default; the saved font file, image and gradient stay and can be picked again
       Object.assign(look, { font: 'default', fontScope: 'all', bg: 'default', bgDim: 25, bgBlur: 0, bgPlayer: 1, dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 });
       applyBanner();
@@ -2792,11 +2804,9 @@
       saveLook();
       applyFont();
       applyBg();
-      lookRefresh();
       resetKeys();
-      keysRefresh();
       applySound();
-      rebuildSettings();                           // Sound and Look pages show the defaults too
+      rebuildSettings();                           // every page shows the defaults
     });
     // the panel's own layout, between Reset and Done
     const fl = el('div', 'am-set-footlay', foot);
@@ -2819,44 +2829,106 @@
     done.textContent = 'Done';
     done.addEventListener('click', closeSettings);
 
-    // Modern layout: the same groups, each moved into its own page; a sidebar picks the page. A group is its heading
-    // (.am-set-group) and everything after it up to the next heading.
-    if (settings.setLayout) {
-      p.classList.add('am-set-modern');
-      const nav = el('div', 'am-set-nav'), pane = el('div', 'am-set-pane');
-      nav.setAttribute('role', 'tablist');
-      const secs = [];
-      let sec = null;
-      for (const n of [...p.children]) {
-        if (n === head || n === foot) continue;
-        if (n.classList.contains('am-set-group')) { sec = el('div', 'am-set-section', pane); secs.push([n.textContent, sec]); }
-        if (sec) sec.append(n);
+    // each group (its heading and everything up to the next one) is a section. Modern layout: a sidebar picks the one
+    // that shows; Legacy: one long list
+    const modern = !!settings.setLayout;
+    const nav = modern && el('div', 'am-set-nav'), pane = modern ? el('div', 'am-set-pane') : el('div', 'am-set-list');
+    head.after(...(modern ? [nav, pane] : [pane]));
+    const scroller = modern ? pane : p;
+    const readPages = keepPlugins => {
+      const box = el('div', null, p), out = [];
+      buildPages(box, keepPlugins);
+      box.remove();
+      for (const n of [...box.children]) {
+        if (n.classList.contains('am-set-group')) { out.push(el('div', 'am-set-section')); out[out.length - 1].dataset.page = n.dataset.page || n.textContent; }
+        out[out.length - 1].append(n);
       }
-      head.after(nav, pane);
-      const navBtns = secs.map(([t]) => {
-        const b = el('button', 'am-set-navbtn', nav);
-        b.textContent = t;
-        b.setAttribute('role', 'tab');
-        b.addEventListener('click', () => showCat(t));
-        return [b, t];
-      });
-      const showCat = name => {
-        setCat = name;
-        secs.forEach(([t, s]) => { s.hidden = t !== name; });
-        navBtns.forEach(([b, t]) => { b.classList.toggle('am-on', t === name); b.setAttribute('aria-selected', String(t === name)); });
-        pane.scrollTop = 0;
+      return out;
+    };
+    const pages = () => [...pane.children], pageOf = name => pages().find(s => s.dataset.page === name);
+    const showCat = name => {
+      if (setCat === 'Plugins' && name !== setCat) setPages.again();      // a plugin's page has the same options: show what changed
+      setCat = name;
+      pages().forEach(s => { s.hidden = s.dataset.page !== name; });
+      for (const b of nav.children) {
+        const on = b.dataset.page === name;
+        b.classList.toggle('am-on', on);
+        b.setAttribute('aria-selected', String(on));
+      }
+      pane.scrollTop = 0;
+      if (name === 'Plugins') plugSync();
+    };
+    // one button per page. first: the panel opens; else a new one grows out of the list and one that went shrinks into it
+    const showNav = first => {
+      const had = new Map([...nav.children].filter(b => !b.disabled).map(b => [b.dataset.page, b]));
+      const side = getComputedStyle(nav).flexDirection === 'column' ? 'height' : 'width', pad = side === 'height' ? 'paddingBlock' : 'paddingInline';
+      const grow = (b, time, more) => {
+        const css = getComputedStyle(b), full = { [side]: css[side], [pad]: css[pad], opacity: 1 }, none = { [side]: '0px', [pad]: '0px', opacity: 0 };
+        return b.animate(more ? [none, full] : [full, none], { duration: dur(time), easing: PLUG_SOFT }).finished.catch(() => {});
       };
-      if (secs.length) showCat(secs.some(([t]) => t === setCat) ? setCat : secs[0][0]);
+      let last = null;
+      for (const s of pages()) {
+        const name = s.dataset.page;
+        let b = had.get(name);
+        had.delete(name);
+        if (!b) {
+          b = el('button', 'am-set-navbtn');
+          b.dataset.page = name;
+          b.textContent = s.firstElementChild.textContent;
+          b.setAttribute('role', 'tab');
+          b.addEventListener('click', () => { if (name === 'Plugins' && setCat === name) plugHome(); showCat(name); });    // again: back to all plugins
+          if (last) last.after(b); else nav.prepend(b);
+          if (!first && !reduceMotion.matches) grow(b, 380, true);
+        }
+        last = b;
+      }
+      for (const b of had.values()) {
+        b.disabled = true;
+        if (reduceMotion.matches) b.remove(); else grow(b, 260, false).then(() => b.remove());
+      }
+    };
+    pane.append(...readPages());
+    if (modern) {
+      p.classList.add('am-set-modern');
+      nav.setAttribute('role', 'tablist');
+      showNav(true);
+      showCat((pageOf(setCat) || pages()[0]).dataset.page);
     }
+    // how far below the top of the page something is, and to scroll it there. The Legacy layout is one long list, and cards
+    // out of view only get their real height once they are near: it is held there for a few frames, until all of it stays
+    const from = n => n.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    const hold = (n, at) => {
+      let frames = modern ? 1 : 12;
+      const aim = () => {
+        if (!n.isConnected) return;
+        scroller.scrollTop += from(n) - at;
+        if (--frames) requestAnimationFrame(aim);
+      };
+      aim();
+    };
+    setPages = {
+      from, hold,
+      // a plugin came, went or changed: the other pages are built again, around the Plugins page and its motion
+      again() {
+        const keep = pageOf('Plugins'), at = from(keep), now = readPages(true), i = now.findIndex(s => s.dataset.page === 'Plugins');
+        for (const s of pages()) if (s !== keep) s.remove();
+        keep.before(...now.slice(0, i));
+        keep.after(...now.slice(i + 1));
+        if (modern) { for (const s of now) s.hidden = true; showNav(); }
+        else hold(keep, at);
+      },
+    };
 
     // close on a click on the dimmed backdrop or Escape; keys stay inside (no YTM hotkeys while adjusting)
     back.addEventListener('click', e => { if (e.target === back) closeSettings(); });
     back.addEventListener('keydown', e => {
       e.stopPropagation();
-      if (e.key === 'Escape') closeSettings();
+      if (e.key === 'Escape' && !(modern && setCat === 'Plugins' && plugHome())) closeSettings();     // a plugin's page: back to all of them first
     });
     // a change shows the bar for a moment (auto-hide, autohide.js), so its effect can be seen
     for (const t of ['input', 'click']) p.addEventListener(t, () => revealBar(settings.autoHideDelay * 1000), true);
+    // Legacy: a plugin's options are in the same list twice, one shows what was changed in the other
+    if (!modern) for (const t of ['click', 'change']) p.addEventListener(t, e => { if (pageOf('Plugins').contains(e.target)) setPages.again(); else plugSync(); });
     setEl = back;
     done.focus({ preventScroll: true });
   };
@@ -2867,6 +2939,8 @@
   // (the expanded one and the collapsed / mini one, which can sit off-screen while "visible"), so every primary
   // section gets its own entry, each styled after its own neighbours.
   // more entries (e.g. Zen) are added to GUIDE by later files; they show in this order, after YTM's own entries
+  // when(): not shown while it gives false (Zen, when it is off or deleted)
+  const guideNow = () => GUIDE.filter(g => !g.when || g.when());
   const GUIDE = [{ label: 'r1ytm', tip: 'r1ytm settings', icon: P_TUNE, open: () => openSettings() }];
   const makeGuideEntry = spec => {
     const g = el('div', 'am-guide');
@@ -2883,7 +2957,7 @@
     g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spec.open(); } });
     return { g, item, icon, col, ttl };
   };
-  const guideEntries = new Map();      // a guide section's #items -> our entries in it (one per GUIDE item)
+  const guideEntries = new Map();      // a guide section's #items -> our entries in it (one per item of guideNow())
 
   const copyCss = (from, to, props) => {
     if (!from) return;
@@ -2902,7 +2976,12 @@
         items.querySelector('ytmusic-guide-entry-renderer');
       if (!ref) continue;
       let list = guideEntries.get(items);
-      if (!list) { list = GUIDE.map(makeGuideEntry); guideEntries.set(items, list); }
+      const specs = guideNow();
+      if (!list || list.length !== specs.length) {
+        if (list) list.forEach(e => e.g.remove());
+        list = specs.map(makeGuideEntry);
+        guideEntries.set(items, list);
+      }
       // keep ours last, in GUIDE order
       const tail = [...items.children].slice(-list.length);
       if (list.some((e, i) => tail[i] !== e.g)) items.append(...list.map(e => e.g));
@@ -3045,6 +3124,9 @@
       color: rgb(255 255 255 / .7); transition: background .15s, color .15s; }
     .am-set-segbtn:hover { color: #fff; }
     .am-set-segbtn.am-on { background: rgb(255 255 255 / .16); color: #fff; }
+    /* a row with many choices (the visualiser's Color): where it is too narrow they go under the label */
+    .am-set-inline:has(> .am-set-seg > :nth-child(6)) { flex-wrap: wrap; row-gap: 8px; }
+    .am-set-inline > .am-set-seg:has(> :nth-child(6)) { flex: 0 1 auto; flex-wrap: wrap; box-sizing: border-box; max-width: 100%; }
     .am-set-segbtn:focus-visible { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .4); }
 
     .am-set-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; }
@@ -3063,7 +3145,7 @@
     .am-set-nav { display: flex; flex-direction: column; gap: 2px; padding: 10px; overflow-y: auto; scrollbar-width: none;
       border-right: 1px solid rgb(255 255 255 / .08); }
     .am-set-navbtn { all: unset; box-sizing: border-box; cursor: pointer; padding: 9px 12px; border-radius: 10px; font-size: 13.5px;
-      color: rgb(255 255 255 / .65); white-space: nowrap; transition: background .15s, color .15s; }
+      color: rgb(255 255 255 / .65); white-space: nowrap; overflow: hidden; flex: none; transition: background .15s, color .15s; }
     .am-set-navbtn:hover { color: #fff; background: rgb(255 255 255 / .06); }
     .am-set-navbtn.am-on { color: #fff; background: rgb(255 255 255 / .13); font-weight: 600; }
     .am-set-navbtn:focus-visible { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .4); }
@@ -3324,38 +3406,47 @@
 
   const buildSoundSettings = p => {
     el('div', 'am-set-group', p).textContent = 'Sound';
-    el('div', 'am-set-subhead', p).textContent = 'Equalizer';
+    if (featHere('equalizer')) buildEqSettings(p);           // plugins (features.js): only while they are installed
+    if (featHere('spatial-sound')) buildSpatialSettings(p);
+  };
+  const cantSound = card => { el('div', 'am-set-note', card).textContent = "This browser can't process the audio"; };
+  const saveSound = () => { saveSettings(); applySound(); };
+  // own: on the plugin's own page, which has its name and switch already. Both return what shows the values again
+  const buildEqSettings = (p, own) => {
+    if (!own) el('div', 'am-set-subhead', p).textContent = 'Equalizer';
     const card = el('div', 'am-set-card', p);
-    if (!canSound) { el('div', 'am-set-note', card).textContent = "This browser can't process the audio"; return; }   // speed etc. still follow
-    const save = () => { saveSettings(); applySound(); };
+    if (!canSound) { cantSound(card); return () => {}; }     // speed etc. still follow
     let showPad = null, showPreset = null, words = null, eqRow = null;
     const refresh = () => {
       words.textContent = eqWords(settings.eqX, settings.eqY);
       showPreset();
-      const sw = eqRow.querySelector('.am-set-switch');
-      sw.classList.toggle('am-on', !!settings.eqOn);
-      sw.setAttribute('aria-checked', String(!!settings.eqOn));
+      const sw = eqRow && eqRow.querySelector('.am-set-switch');
+      if (sw) { sw.classList.toggle('am-on', !!settings.eqOn); sw.setAttribute('aria-checked', String(!!settings.eqOn)); }
       card.classList.toggle('am-eq-off', !settings.eqOn);
     };
-    eqRow = ui.toggle(card, 'Equalizer', () => settings.eqOn, v => { settings.eqOn = v; save(); refresh(); });
+    if (!own) eqRow = ui.toggle(card, 'Equalizer', () => settings.eqOn, v => { settings.eqOn = v; saveSound(); refresh(); });
     showPad = eqPad(card, refresh);
     words = el('div', 'am-eq-words', card);
     const chips = el('div', 'am-set-row am-eq-chips', card);
     showPreset = ui.seg(chips, EQ_PRESETS.map((q, i) => [q[0], i]),
       () => EQ_PRESETS.findIndex(q => q[1] === settings.eqX && q[2] === settings.eqY),
-      i => { settings.eqX = EQ_PRESETS[i][1]; settings.eqY = EQ_PRESETS[i][2]; settings.eqOn = 1; save(); showPad(); refresh(); }, 'am-set-wide');
+      i => { settings.eqX = EQ_PRESETS[i][1]; settings.eqY = EQ_PRESETS[i][2]; settings.eqOn = 1; saveSound(); showPad(); refresh(); }, 'am-set-wide');
     const wide = el('div', 'am-set-row am-set-inline', card);
     el('div', 'am-set-label', wide).textContent = 'Range';
-    ui.seg(wide, [['Broad', 0], ['Focused', 1]], () => settings.eqFocus, v => { settings.eqFocus = v; save(); });
+    const showWide = ui.seg(wide, [['Broad', 0], ['Focused', 1]], () => settings.eqFocus, v => { settings.eqFocus = v; saveSound(); });
     refresh();
-
-    el('div', 'am-set-subhead', p).textContent = 'Spatial sound';
+    return () => { showPad(); showWide(); refresh(); };
+  };
+  const buildSpatialSettings = (p, own) => {
+    if (!own) el('div', 'am-set-subhead', p).textContent = 'Spatial sound';
     const s = el('div', 'am-set-card', p);
-    ui.toggle(s, 'Spatial sound', () => settings.spatialOn, v => { settings.spatialOn = v; save(); dim(); });
-    const wRow = ui.range(s, 'Width', 0, 100, 5, '%', () => settings.spatialWidth, v => { settings.spatialWidth = v; save(); });
-    const rRow = ui.range(s, 'Room', 0, 100, 5, '%', () => settings.spatialRoom, v => { settings.spatialRoom = v; save(); });
+    if (!canSound) { cantSound(s); return () => {}; }
+    if (!own) ui.toggle(s, 'Spatial sound', () => settings.spatialOn, v => { settings.spatialOn = v; saveSound(); dim(); });
+    const wRow = ui.range(s, 'Width', 0, 100, 5, '%', () => settings.spatialWidth, v => { settings.spatialWidth = v; saveSound(); });
+    const rRow = ui.range(s, 'Room', 0, 100, 5, '%', () => settings.spatialRoom, v => { settings.spatialRoom = v; saveSound(); });
     const dim = () => { for (const r of [wRow, rRow]) r.classList.toggle('am-set-dim', !settings.spatialOn); };
     dim();
+    return dim;
   };
 
   const soundStyle = el('style', null, document.head);
@@ -4759,7 +4850,7 @@
       backdrop-filter: blur(var(--am-bar-blur, 28px)) saturate(200%); -webkit-backdrop-filter: blur(var(--am-bar-blur, 28px)) saturate(200%); }
   `;
   /* ---------- AI songs: mark, skip or hide songs by artists that publish AI-generated music ---------- */
-  // Settings page "AI songs". A song is AI when its artist (a YouTube channel id, UC...) is:
+  // Settings page "AI songs", a plugin (features.js). A song is AI when its artist (a YouTube channel id, UC...) is:
   //   1. marked by you ("Mark artist as AI" / "Not AI" in the 3-dot menus; "Not AI" always wins), else
   //   2. on a list you turned on. Lists are downloaded and matched in the browser: nothing about what you play leaves it.
   //      - "AI music artists" (Flow-Tube's aimusic list: Soul Over AI, CC BY 4.0, and Spotify AI Blocker, MIT), on by default
@@ -4834,7 +4925,7 @@
           aiInfo[l.id] = Object.assign({}, aiInfo[l.id], { error: (e && e.message) || String(e) });
         }
       }
-    } finally { aiLoading = false; aiScanAll(); if (aiPanelRefresh) aiPanelRefresh(); }
+    } finally { aiLoading = false; aiScanAll(); aiPanels.forEach(f => f()); }
   };
 
   /* channel ids of a song row, a queue item or the song playing now */
@@ -4970,16 +5061,18 @@
     return out;
   };
 
-  /* the settings page "AI songs" (built by openSettings) */
-  let aiPanelRefresh = null;
-  const buildAiSettings = p => {
-    el('div', 'am-set-group', p).textContent = 'AI songs';
-    el('div', 'am-set-subhead', p).textContent = 'Filter';
+  /* the settings page "AI songs" (built by openSettings), and the same on the plugin's own page (own: it has the name) */
+  const aiPanels = new Set();                    // shows the lists' state in each place that is open
+  const buildAiSettings = (p, own) => {
+    if (!own) {
+      el('div', 'am-set-group', p).textContent = 'AI songs';
+      el('div', 'am-set-subhead', p).textContent = 'Filter';
+    }
     const card = el('div', 'am-set-card', p);
     const row = el('div', 'am-set-row', card);
     el('div', 'am-set-label', row).textContent = 'AI-generated songs';
     ui.seg(row, [['Off', 0], ['Mark', 1], ['Skip', 2], ['Hide', 3]], () => settings.aiMode,
-      v => { settings.aiMode = v; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists(); }, 'am-set-wide');
+      v => { if (!v) featKeep(featOf('ai-songs')); settings.aiMode = v; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists(); }, 'am-set-wide');
 
     el('div', 'am-set-subhead', p).textContent = 'Lists';
     const lc = el('div', 'am-set-card', p);
@@ -4992,7 +5085,9 @@
     const act = el('div', 'am-set-row am-set-inline', lc);
     const mine = el('div', 'am-set-note', act);
     ui.button(act, 'Update now', () => aiLoadLists(true));
-    aiPanelRefresh = () => {
+    let shown = false;
+    const refresh = () => {
+      if (lc.isConnected) shown = true; else if (shown) { aiPanels.delete(refresh); return; }      // that page is gone
       for (const [l, n] of infos) {
         const i = aiInfo[l.id];
         n.textContent = (i && i.count ? i.count.toLocaleString() + ' channels, updated ' + new Date(i.at).toLocaleDateString() : settings[l.key] ? 'Not downloaded yet (' + l.size + ')' : l.size + ' download') +
@@ -5001,11 +5096,27 @@
       const v = Object.values(aiMarks);
       mine.textContent = 'Your marks: ' + v.filter(x => x === 1).length + ' AI, ' + v.filter(x => x === 0).length + ' not AI';
     };
-    aiPanelRefresh();
+    aiPanels.add(refresh);
+    refresh();
     const cr = el('div', 'am-set-note', p);
     cr.style.margin = '8px 4px 0';
     cr.textContent = 'The lists are downloaded and matched in your browser; nothing about what you play is sent. Lists by ' +
       AI_LISTS.map(l => l.credit).join('; ') + '.';
+  };
+
+  // deleted (features.js): your marks and the downloaded lists go. Returns what brings them back
+  const aiForget = () => {
+    const marks = aiMarks, sets = Object.assign({}, aiSets), info = Object.assign({}, aiInfo);
+    aiMarks = {};
+    saveAiMarks();
+    for (const l of AI_LISTS) { delete aiSets[l.id]; delete aiInfo[l.id]; idb.del('ai-list-' + l.id).catch(() => {}); }
+    return () => {
+      aiMarks = marks;
+      saveAiMarks();
+      Object.assign(aiSets, sets);
+      Object.assign(aiInfo, info);
+      for (const l of AI_LISTS) if (sets[l.id]) idb.set('ai-list-' + l.id, { version: info[l.id].version, at: info[l.id].at, ids: [...sets[l.id]] }).catch(() => {});
+    };
   };
 
   const aiStyle = el('style', null, document.head);
@@ -5046,6 +5157,7 @@
     return {
       get: k => run('readonly', s => s.get(k)),
       set: (k, v) => run('readwrite', s => s.put(v, k)),
+      del: k => run('readwrite', s => s.delete(k)),
       // the whole database gone (Misc > Remove all r1ytm data): closed first, so nothing holds it open
       wipe: () => (dbp || Promise.resolve(null)).then(db => db && db.close(), () => {}).then(() => new Promise(res => {
         dbp = Promise.reject(new Error('wiped'));
@@ -5617,7 +5729,6 @@
       ui.toggle(bBody, 'Remove header shadow', () => look.noArtistShade, v => { look.noArtistShade = v; saveLook(); applyArtist(); });
     };
     renderBg();
-    return () => { fSeg(); renderFont(false); bSeg(); renderBg(); };
   };
 
   /* ---------- gradient maker ---------- */
@@ -6497,13 +6608,13 @@
     const lib = libraryEntry(gd.items);
     if (lib) { lib.classList.add('am-lib-out'); libReal = lib; }
     const libLabel = lib ? (lib.querySelector('.title') || lib).textContent.trim() || 'Library' : '';
-    if (footList.length !== GUIDE.length + (lib ? 1 : 0) || (footLib && footLib.ttl.textContent !== libLabel)) {
+    if (footList.length !== guideNow().length + (lib ? 1 : 0) || (footLib && footLib.ttl.textContent !== libLabel)) {
       footLib = lib ? makeGuideEntry({ label: libLabel, tip: libLabel, icon: P_LIBRARY, open: () => clickEntry(libReal) }) : null;
       if (footLib) {                                         // YTM's own icon, when it has a plain SVG one
         const ic = [...lib.querySelectorAll('yt-icon svg, svg')].find(n => n.closest('ytmusic-guide-entry-renderer') === lib);
         if (ic) footLib.icon.replaceChildren(ic.cloneNode(true));
       }
-      footList = [...(footLib ? [footLib] : []), ...GUIDE.map(makeGuideEntry)];
+      footList = [...(footLib ? [footLib] : []), ...guideNow().map(makeGuideEntry)];
       gFoot.replaceChildren(...footList.map(e => e.g));
       footKey = '';
     }
@@ -6621,7 +6732,7 @@
         ${on} ytmusic-player-page { border-${side}: ${space}px solid transparent !important; box-sizing: border-box !important; }`;
     }
     syncLayoutDom();
-    bar.classList.toggle('am-rshort', !!railH && railH < RAIL_SHORT);
+    bar.classList.toggle('am-rshort', !!railH && railH < RAIL_SHORT + apiButtonsH());
     bar.classList.toggle('am-rshorter', !!railH && railH < RAIL_SHORTER);
     setVar(bar, '--am-vx', Math.round(x) + 'px');
     setVar(bar, '--am-vw', Math.round(w) + 'px');
@@ -6812,7 +6923,7 @@
   const ZEN_FADE_MS = 450;                       // fade to black; the text then cuts in hard, like a title card
   const ZEN_BLOCKED_ACTIONS = ['previoustrack', 'seekto', 'seekbackward', 'seekforward'];   // next stays allowed
 
-  GUIDE.unshift({ label: 'Zen', tip: 'Zen mode: lock the music for a while', icon: P_ZEN, open: () => openZen() });
+  GUIDE.unshift({ label: 'Zen', tip: 'Zen mode: lock the music for a while', icon: P_ZEN, open: () => openZen(), when: () => featOn(featOf('zen')) });
 
   /* fonts: a tall, tight, high-contrast heavy serif and a condensed bold grotesque. The condensed (wdth axis) serif is
      tried first, with a hairline stroke to thicken its thin strokes a little; if only a normal-width serif loads, the
@@ -8310,22 +8421,28 @@
     // the visualiser in parts of a few rows each, side by side in the settings: each part fits on screen
     { id: 'visualiser', since: '2.0.0', ch: 'Visualiser', title: 'Visualiser',
       text: 'The music dances out of the bar. Pick a style.',
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
       try: { text: 'Turn it on', done: () => !!settings.visualiser } },
     { id: 'visualiser-color', since: '2.0.0', ch: 'Visualiser', title: 'Its colors',
       text: "White, the cover's colors, a rainbow, your own gradient or glass.",
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Color', 'Custom color', 'Gradient colors', 'Album colors'] }, also: () => [bar] },
     { id: 'visualiser-flow', since: '2.0.0', ch: 'Visualiser', title: 'Colors on the move',
       text: 'A gradient can flow along the bars or up them. Wave sends a ripple out from every jump.',
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Gradient direction', 'Flow', 'Flow speed'] }, also: () => [bar] },
     { id: 'visualiser-size', since: '2.0.0', ch: 'Visualiser', title: 'Its size',
       text: 'How many bars, how wide, how tall, how see-through.',
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Count', 'Width', 'Height', 'Opacity'] }, also: () => [bar] },
     { id: 'visualiser-feel', since: '2.0.0', ch: 'Visualiser', title: 'Its shape',
       text: 'From the middle out, soft ends, a glow.',
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['From the middle', 'Pin the ends', 'Glow'] }, also: () => [bar] },
     { id: 'visualiser-motion', since: '2.0.0', ch: 'Visualiser', title: 'How it moves',
       text: "cava's smooth motion, Monstercat hills, and peaks that fall, fade or bounce.",
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Smoothing', 'Shape', 'Peaks', 'Peak gravity', 'Frame rate'] }, also: () => [bar] },
 
     { id: 'presets', basic: true, since: '1.9.5', ch: 'Look', title: 'One-click looks',
@@ -8368,10 +8485,12 @@
 
     { id: 'sound', since: '2.0.0', ch: 'Sound', title: 'Shape the sound',
       text: 'One pad: warm ↔ bright, mids up ↕ down.',
+      when: () => featHere('equalizer'),
       set: { cat: 'Sound', sub: 'Equalizer' },
       try: { text: 'Drag the dot', done: () => !!settings.eqOn && !!(settings.eqX || settings.eqY) } },
     { id: 'spatial', since: '2.0.0', ch: 'Sound', title: 'Spatial sound',
       text: 'A wider sound with a little room. Best on headphones.',
+      when: () => featHere('spatial-sound'),
       set: { cat: 'Sound', sub: 'Spatial sound' },
       try: { text: 'Turn it on', done: () => !!settings.spatialOn } },
     { id: 'speed', since: '1.9.3', ch: 'Sound', title: 'Speed and pitch',
@@ -8380,28 +8499,37 @@
 
     { id: 'crossfade', since: '2.0.0', ch: 'Sound', title: 'Crossfade',
       text: 'One song fades into the next. A glow on the progress line shows where it starts. Experimental.',
+      when: () => featHere('crossfade'),
       set: { cat: 'Sound', sub: 'Crossfade (experimental)' }, also: () => [bar],
       try: { text: 'Turn it on', done: () => !!settings.automix } },
 
     { id: 'ai-songs', since: '2.0.0', ch: 'AI songs', title: 'AI songs',
       text: 'Mark them, skip them or hide them.',
+      when: () => featHere('ai-songs'),
       set: { cat: 'AI songs' } },
 
     { id: 'zen', since: '1.6.0', ch: 'Zen', title: 'Zen mode',
       text: () => 'Just the song, full screen' + (tourKey('zen') ? '. Or press ' + tourKey('zen') : '') + '. In the tour it never locks.',
+      when: () => featOn(featOf('zen')),
       target: () => [tourGuide('Zen')], side: 'right',
       auto: true, try: { text: 'Click Zen', done: () => !!zenEl } },
     // inside a Zen preview (zen.js: openZenPreview): no lock, not saved, closed when the tour moves on
     { id: 'zen-card', since: '1.6.0', ch: 'Zen', title: 'A title card', zen: true,
       text: 'The song playing now, big. It changes with every song.',
+      when: () => featOn(featOf('zen')),
       target: () => [zenEl && zenEl.querySelector('.am-zc')] },
     { id: 'zen-lock', since: '1.6.0', ch: 'Zen', title: 'Locked in', zen: true,
       text: 'Pause, next and a sleep timer. Close stays locked for the minutes you pick, so you stay with the music.',
+      when: () => featOn(featOf('zen')),
       target: () => [zenEl && zenEl.querySelector('.am-zctl')] },
     { id: 'zen-look', since: '1.7.0', ch: 'Zen', title: 'Make Zen yours',
       text: () => hasBetterLyrics() ? 'Layouts, fonts, and the line being sung.' : 'Layouts, fonts and what shows.',
+      when: () => featOn(featOf('zen')),
       set: { cat: 'Zen' } },
 
+    { id: 'plugins', since: '2.0.0', ch: 'More', title: 'Plugins',
+      text: "Turn on what you like, and get more made by others.",
+      set: { cat: 'Plugins' } },
     { id: 'keys', since: '1.9.4', ch: 'More', title: 'Shortcuts',
       text: () => (tourKey('palette') ? tourKey('palette') + ' does anything. ' : '') + 'Set your own keys here.',
       when: () => !isMobile(),
@@ -8417,7 +8545,7 @@
       when: () => !isMobile(),
       set: { cat: 'Misc', rows: ['Logo'] }, also: () => [tourLogo()].filter(Boolean) },
     { id: 'extras', since: '1.9.1', ch: 'More', title: 'Small extras',
-      text: 'Vinyl, a spinning record. Pop, a player page that grows out of the bar.',
+      text: () => (featHere('vinyl') ? 'Vinyl, a spinning record. ' : '') + 'Pop, a player page that grows out of the bar.',
       when: () => !isMobile(),
       set: { cat: 'Misc', rows: ['Vinyl', 'Spin', 'Player page pop'] }, also: () => [bar] },
   ];
@@ -8542,6 +8670,7 @@
     const fresh = !setEl;                 // just opened: shown in place at once, no glide through the whole page
     if (!setEl) {
       tour.sheet = { cat: setCat };
+      plugPick = '';                      // the Plugins page: all of them
       openSettings(true);
     }
     if (!setEl) return false;
@@ -9272,7 +9401,7 @@
     const go = () => {
       if (!tourDue() || tourEl) return;
       const a = document.activeElement;
-      if (zenEl || setEl || clEl || gmEl || palEl || menuEl || document.hidden || isFullscreen() ||
+      if (mobEl || zenEl || setEl || clEl || gmEl || palEl || menuEl || document.hidden || isFullscreen() ||
           a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) {
         if (++tries < 300) tourWait = setTimeout(go, 2000);
         return;
@@ -9297,6 +9426,15 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '2.0.0', date: '2027-01-01', title: '2.0: plugins, and an API for your own scripts', items: [
+      'Plugins, on a page of their own in the settings. Get more, and delete the ones you don\'t use, with the new r1ytm Plugins extension',
+      'New: Trash bin (never play a song again) and A-B loop (repeat part of a song)',
+      'The visualiser, Zen mode, AI songs, the equalizer, spatial sound, crossfade and vinyl are plugins now. Their settings are where they were, and on the Plugins page too',
+      'Anyone can make a plugin: menu items, bar buttons, shortcuts and settings',
+      'The API: window.r1ytm has the song, the player, events, every setting and every shortcut action. Type r1ytm.help() in the console to start',
+      'Settings export and import include your plugins\' settings and data',
+      'A warning when YouTube Music shows its mobile version: r1ytm is made for desktop',
+    ] },
     { v: '1.99992.0', name: '2.0-pre5', date: '2026-12-19', title: 'What is new, in the tour', items: [
       'After an update, the tour\'s What\'s new page comes up instead of the old popup',
     ] },
@@ -9549,7 +9687,7 @@
     const show = () => {
       // wait while something else covers the page or the tab is in the background (up to about 10 minutes)
       if (tourDue()) { store.set(SEEN_KEY, VERSION); return; }            // tour.js is coming up on this load anyway
-      if (zenEl || setEl || clEl || gmEl || tourEl || document.hidden) { if (++tries < 300) setTimeout(show, 2000); return; }
+      if (zenEl || setEl || clEl || gmEl || tourEl || mobEl || document.hidden) { if (++tries < 300) setTimeout(show, 2000); return; }
       store.set(SEEN_KEY, VERSION);
       // an update that brought things the tour can show gets the tour's "What's new" page; one of fixes only (or a
       // screen with none of those steps) the written list
@@ -9564,6 +9702,67 @@
     if (clEl) clEl.remove();
     clEl = null;
     clStyle.remove();
+  };
+  /* ---------- "Not made for mobile": covers the page while YouTube Music shows its mobile UI ---------- */
+  // Shown on a phone, or when a window is made that narrow; not on a tablet. Goes away by itself with the mobile UI; after
+  // "Use it anyway" it never comes back on this browser. Waits while zen or the tour is up.
+  const MOBILE_OK_KEY = 'am-mobile-ok';
+  let mobEl = null;
+  // measured 2027-01-01: its phone site has is-mobile-web at any width; the desktop site switches at 615px and has
+  // is-mweb-modernization-enabled while it is that narrow. The width too, in case a layout has no such mark
+  const ytMobileMq = matchMedia('(max-width: 615px)');
+  const ytMobile = () => {
+    const l = layout();
+    return ytMobileMq.matches || !!l && (l.hasAttribute('is-mobile-web') || l.hasAttribute('is-mweb-modernization-enabled'));
+  };
+  const closeMobile = () => {
+    if (!mobEl) return;
+    const m = mobEl;
+    mobEl = null;
+    m.classList.add('am-mob-out');
+    setTimeout(() => m.remove(), dur(180));
+  };
+  const mobileCheck = () => {                    // on every tick of the loop (sync-loop.js)
+    if (!ytMobile()) { closeMobile(); return; }
+    if (mobEl || store.get(MOBILE_OK_KEY, '') === '1') return;
+    if (zenEl || tourEl) return;
+    closeMenu();
+    const was = document.activeElement;
+    mobEl = el('div', 'am-mob', document.body);
+    mobEl.setAttribute('role', 'alertdialog');
+    mobEl.setAttribute('aria-modal', 'true');
+    mobEl.setAttribute('aria-label', 'r1ytm is not made for mobile');
+    el('div', 'am-mob-title', mobEl).textContent = 'Not made for mobile';
+    el('div', 'am-mob-text', mobEl).textContent = 'r1ytm is designed for desktop. Using it on mobile is not recommended: parts of it are missing or can look broken.' +
+      (matchMedia('(pointer: fine)').matches ? ' Make the window wider to go back.' : '');
+    const b = el('button', 'am-mob-btn', mobEl);
+    b.textContent = 'Use it anyway';
+    b.addEventListener('click', () => {
+      store.set(MOBILE_OK_KEY, '1');
+      closeMobile();
+      if (was && was.isConnected) was.focus({ preventScroll: true });
+    });
+    mobEl.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Tab') e.preventDefault(); });
+    b.focus({ preventScroll: true });
+  };
+  const mobStyle = el('style', null, document.head);
+  mobStyle.textContent = `
+    .am-mob { position: fixed; inset: 0; z-index: 100007; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; justify-content: safe center;
+      gap: 20px; padding: 28px; background: #0b0b0d; color: #fff; font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif); animation: am-mob-in .25s ease-out; }
+    .am-mob-out { opacity: 0; pointer-events: none; transition: opacity .18s; }
+    .am-mob-title { font-size: clamp(48px, 17vw, 104px); font-weight: 800; line-height: .98; letter-spacing: -.03em; }
+    .am-mob-text { max-width: 30em; font-size: 18px; line-height: 1.5; color: rgb(255 255 255 / .72); }
+    .am-mob-btn { all: unset; box-sizing: border-box; flex: none; margin-top: 8px; min-height: 56px; max-width: 420px; border-radius: 20px; text-align: center; font-size: 17px; font-weight: 600;
+      cursor: pointer; background: #fff; color: #141013; }
+    .am-mob-btn:active { background: rgb(255 255 255 / .8); }
+    .am-mob-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    @keyframes am-mob-in { from { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .am-mob { animation: none; } }
+  `;
+  const mobileOff = () => {
+    if (mobEl) mobEl.remove();
+    mobEl = null;
+    mobStyle.remove();
   };
   /* ---------- backup: export / import every setting as one file (settings "Misc" -> "Backup") ---------- */
   // The file is JSON: the settings (am-settings), the bar layout, the look (am-look: font, background, page dims...),
@@ -9618,6 +9817,7 @@
         keys: Object.assign({}, keys),
         presets: JSON.parse(JSON.stringify(userPresets)),
         aiMarks: Object.assign({}, aiMarks),
+        plugins: pluginsSaved(),                              // on / off, settings and data of each plugin, not its code
         files,
       };
       const name = 'r1ytm-settings-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -9673,6 +9873,8 @@
         const v = d.keys[a.id];
         if (typeof v === 'string' && /^((Ctrl|Alt|Shift|Meta)\+)*[A-Za-z0-9]*$/.test(v)) ks[a.id] = v;
       }
+      // plugins' commands ("plugin.command"): the plugin may not be here yet
+      for (const [k, v] of Object.entries(d.keys)) if (/^[\w-]{1,40}\.[\w-]{1,40}$/.test(k) && typeof v === 'string' && /^((Ctrl|Alt|Shift|Meta)\+)*[A-Za-z0-9]*$/.test(v)) ks[k] = v;
     }
     // your own presets: id, name, and the glass / look values (checked when one is applied, like any setting)
     const presets = [];
@@ -9699,7 +9901,7 @@
     // your AI marks: channel id -> 1 (AI) or 0 (not AI)
     const am = {};
     if (d.aiMarks && typeof d.aiMarks === 'object') for (const [k, v] of Object.entries(d.aiMarks)) if (/^UC[\w-]{22}$/.test(k) && (v === 0 || v === 1)) am[k] = v;
-    return { settings: s, layout, look: lk, zenMinutes: Number.isFinite(zm) ? zm : null, keys: ks, presets, files, aiMarks: am };
+    return { settings: s, layout, look: lk, zenMinutes: Number.isFinite(zm) ? zm : null, keys: ks, presets, files, aiMarks: am, plugins: pluginsRead(d.plugins) };
   };
 
   const importSettings = note => ui.file('.json,application/json', async f => {
@@ -9732,6 +9934,7 @@
       userPresets.splice(0, userPresets.length, ...b.presets);
       aiMarks = b.aiMarks; saveAiMarks(); aiNowKey = ''; aiScanAll();
       savePresets();
+      pluginsImport(b.plugins);
       // the panel built again with the new values; the note says it worked
       if (setEl) { backupMsg = 'Imported ' + f.name; rebuildSettings(); }
       else say('Imported ' + f.name);
@@ -10570,10 +10773,10 @@
       if (c) recording.done(c);
       return;
     }
-    if (zenEl || setEl || palEl || typing(e)) return;
+    if (mobEl || zenEl || setEl || palEl || typing(e)) return;
     const c = comboOf(e);
     if (!c) return;
-    const a = ACTIONS.find(x => keyOf(x) === c);
+    const a = liveActions().find(x => keyOf(x) === c);
     if (!a) return;
     e.preventDefault();
     e.stopPropagation();
@@ -10583,12 +10786,12 @@
     kickState();
   }, true);
 
-  /* the Shortcuts page of the settings (built by openSettings, after Font / Background); returns a redraw function */
+  /* the Shortcuts page of the settings (built by openSettings, after Font / Background) */
   const buildKeySettings = p => {
     el('div', 'am-set-group', p).textContent = 'Shortcuts';
     el('div', 'am-set-subhead', p).textContent = 'Click a key, then press the new keys. Backspace: none. Esc: cancel';
     const card = el('div', 'am-set-card', p);
-    const rows = ACTIONS.map(a => {
+    const rows = liveActions().map(a => {
       const row = el('div', 'am-set-row am-set-inline', card);
       const lt = el('div', 'am-set-ltext', row);
       el('div', 'am-set-label', lt).textContent = a.label;
@@ -10605,7 +10808,7 @@
             recording = null;
             chip.classList.remove('am-key-rec');
             if (c !== null) {
-              const other = c && ACTIONS.find(x => x !== a && keyOf(x) === c);
+              const other = c && liveActions().find(x => x !== a && keyOf(x) === c);
               if (other) { keys[other.id] = ''; note.textContent = 'Taken from “' + other.label + '”'; }
               keys[a.id] = c;
               saveKeys();
@@ -10617,7 +10820,6 @@
       show();
       return show;
     });
-    return () => rows.forEach(f => f());
   };
 
   /* the command palette: every action above, every setting choice / switch, and the bar layouts. Type to filter;
@@ -10629,9 +10831,9 @@
     if (s.change && was !== v) s.change();
   };
   const paletteCommands = () => {
-    const out = ACTIONS.filter(a => a.id !== 'palette').map(a => ({ label: a.label, hint: showCombo(keyOf(a)) === 'None' ? '' : showCombo(keyOf(a)), run: a.run }));
+    const out = liveActions().filter(a => a.id !== 'palette').map(a => ({ label: a.label, hint: showCombo(keyOf(a)) === 'None' ? '' : showCombo(keyOf(a)), run: a.run }));
     for (const s of SETTINGS) {
-      if (!s.group || (s.disabled && s.disabled()) || ACTIONS.some(a => a.flip === s.key)) continue;
+      if (!s.group || !settingHere(s) || (s.disabled && s.disabled()) || ACTIONS.some(a => a.flip === s.key)) continue;
       const where = s.group + (s.sub ? ' › ' + s.sub : '');
       if (s.type === 'choice') for (const [t, v] of s.options) {
         out.push({ label: s.label + ': ' + t, hint: where, on: settings[s.key] === v, run: () => { applySetting(s, v); toast(s.label + ': ' + t); } });
@@ -10949,7 +11151,7 @@
     ui.toggle(aCard, 'Art circle', () => settings.artCircle, v => { settings.artCircle = v; saveSettings(); syncCircle(acSrc); });
     ui.toggle(aCard, 'Ripple covers between songs', () => settings.coverMelt, v => { settings.coverMelt = v; saveSettings(); });
     ui.toggle(aCard, 'Water ripple (instead of soft circles)', () => settings.coverWater, v => { settings.coverWater = v; saveSettings(); });
-    ui.toggle(aCard, 'Blend visualiser colors between songs', () => settings.visBlend, v => { settings.visBlend = v; saveSettings(); });
+    if (featHere('visualiser')) ui.toggle(aCard, 'Blend visualiser colors between songs', () => settings.visBlend, v => { settings.visBlend = v; saveSettings(); });
     // animations (helpers.js: motionK, dur(), motionCss(); applySettings sets them). The speed is dimmed while they are off
     el('div', 'am-set-subhead', p).textContent = 'Animations';
     const mCard = el('div', 'am-set-card', p);
@@ -10996,6 +11198,293 @@
     .am-th-save { margin-top: 12px; border-top: 1px solid rgb(255 255 255 / .07); padding-top: 12px; }
     .am-th-save .am-set-input { flex: 1; min-width: 0; }
   `;
+  /* ---------- features that are plugins: on the Plugins page they are turned on and off, deleted and installed again ---------- */
+  // They are older than plugins and use r1ytm's insides (the sound, the bar, the player page), so their code is in src and
+  // not in plugins/. Installed from the start. Deleted: turned off, its settings back to how they come, and everything of
+  // it gone (its settings, its shortcuts, its sidebar entry, its tour steps) until it is installed again.
+  // at: where its settings are, a page of the settings and a card on it. key: the setting that is its switch (none: its own
+  // switch, kept with the plugin). also: its other settings; every one of that page's group is its own when it has the page
+  // for itself. rows(box): its options on its own page, if they are not just rows of SETTINGS. acts: its shortcuts (keys.js). lastKey: which "on" it was, for a switch with more than one.
+  // forget(): clears what it keeps besides settings; returns what brings that back (Undo).
+  // Kept like a plugin's state, in "am-plugin:<id>": { gone: true } deleted, { on: false } turned off (no key).
+  const featForgetKey = k => {
+    const was = store.get(k, null);
+    try { localStorage.removeItem(k); } catch {}
+    return () => { if (was !== null) store.set(k, was); };
+  };
+  const FEATURES = [
+    { id: 'visualiser', name: 'Visualiser', about: 'The music dances out of the bar', color: '#2d89ef', key: 'visualiser', at: ['Visualiser'], acts: ['visualiser'],
+      rows: (box, f) => { const show = featRows(box, f); ui.toggle(box.lastElementChild, 'Blend colors between songs', () => settings.visBlend, v => { settings.visBlend = v; saveSettings(); }); return show; },
+      also: ['visBlend', 'visG0', 'visG1', 'visG2', 'visG3', 'visG4', 'visG5', 'visG6', 'visG7'],
+      cover: [
+      '........................',
+      '........................',
+      '........................',
+      '.................##.....',
+      '.................##.....',
+      '........##.......AA.....',
+      '........##.......AA.....',
+      '........AA.......AA.....',
+      '........AA....##.AA.....',
+      '........AA....##.AA.....',
+      '.....##.AA....AA.AA.....',
+      '.....##.AA....AA.AA.....',
+      '.....AA.AA.##.AA.AA.....',
+      '.....AA.AA.##.AA.AA.##..',
+      '.....AA.AA.AA.AA.AA.##..',
+      '..##.AA.AA.AA.AA.AA.AA..',
+      '..##.AA.AA.AA.AA.AA.AA..',
+      '..AA.AA.AA.AA.AA.AA.AA..',
+      '..aa.aa.aa.aa.aa.aa.aa..',
+      '..aa.aa.aa.aa.aa.aa.aa..',
+      '..aa.aa.aa.aa.aa.aa.aa..',
+      '........................',
+      '........................',
+      '........................',
+    ] },
+    { id: 'zen', name: 'Zen mode', about: 'Just the song, full screen, locked for a while', color: '#8e8cd8', at: ['Zen'], acts: ['zen'],
+      forget: () => featForgetKey(ZEN_MIN_KEY),
+      cover: [
+      '........................',
+      '........................',
+      '........................',
+      '........###....a........',
+      '.......###..............',
+      '......####..............',
+      '......###........A......',
+      '.....####...............',
+      '.....####...............',
+      '.....#####..............',
+      '.....#####..........a...',
+      '.....######.............',
+      '......######............',
+      '......############......',
+      '.......##########.......',
+      '........########........',
+      '........................',
+      '........................',
+      '........................',
+      '...AAAAAAAAAAAAAAAAAA...',
+      '........................',
+      '......aaaaaaaaaaaa......',
+      '........................',
+      '........................',
+    ] },
+    { id: 'ai-songs', name: 'AI songs', about: 'Marks, skips or hides AI-generated songs', color: '#ff8a3d', key: 'aiMode', at: ['AI songs'], also: ['aiListMusic', 'aiListAis'], acts: ['aiMode'],
+      lastKey: 'am-ai-mode', rows: box => { buildAiSettings(box, true); }, forget: () => aiForget(),
+      cover: [
+      '........................',
+      '..........AAAA..........',
+      '..........AAAA..........',
+      '...........ll...........',
+      '...........ll...........',
+      '........................',
+      '.....llllllllllllll.....',
+      '....llllllllllllllll....',
+      '....llddddddddddddll....',
+      '....llddddddddddddll....',
+      '..ddllddAAAddAAAddlldd..',
+      '..ddllddAAAddAAAddlldd..',
+      '..ddllddAAAddAAAddlldd..',
+      '..ddllddddddddddddlldd..',
+      '..ddllddd######dddlldd..',
+      '....llddddddddddddll....',
+      '....llddddddddddddll....',
+      '....llllllllllllllll....',
+      '.....llllllllllllll.....',
+      '........................',
+      '........lll..lll........',
+      '........lll..lll........',
+      '........................',
+      '........................',
+    ] },
+    { id: 'equalizer', name: 'Equalizer', about: 'One dot to shape the sound', color: '#34c77b', key: 'eqOn', at: ['Sound', 'Equalizer'], also: ['eqX', 'eqY', 'eqFocus'], acts: ['eq'], rows: box => buildEqSettings(box, true),
+      cover: [
+      '........................',
+      '........................',
+      '....dd.....dd.....dd....',
+      '....dd.....dd.....dd....',
+      '....dd...######...dd....',
+      '....dd...######...dd....',
+      '....dd...######...dd....',
+      '....dd...llllll...dd....',
+      '....dd.....AA.....dd....',
+      '....dd.....AA...######..',
+      '....dd.....AA...######..',
+      '....dd.....AA...######..',
+      '..######...AA...llllll..',
+      '..######...AA.....AA....',
+      '..######...AA.....AA....',
+      '..llllll...AA.....AA....',
+      '....AA.....AA.....AA....',
+      '....AA.....AA.....AA....',
+      '....AA.....AA.....AA....',
+      '....AA.....AA.....AA....',
+      '....AA.....AA.....AA....',
+      '....AA.....AA.....AA....',
+      '........................',
+      '........................',
+    ] },
+    { id: 'spatial-sound', name: 'Spatial sound', about: 'A wider sound with a little room', color: '#b06cff', key: 'spatialOn', at: ['Sound', 'Spatial sound'], also: ['spatialWidth', 'spatialRoom'], acts: ['spatial'], rows: box => buildSpatialSettings(box, true),
+      cover: [
+      '........................',
+      '........................',
+      '.........######.........',
+      '.......##########.......',
+      '.....####......####.....',
+      '....###..........###....',
+      '....##............##....',
+      '...##..............##...',
+      '...##..............##...',
+      '..##................##..',
+      '..##................##..',
+      '..##........l.......##..',
+      '..AAAA......l.....AAAA..',
+      '..AAAa....l.l.l...aAAA..',
+      '..AAAa....l.l.l...aAAA..',
+      '..AAAa..l.l.l.l...aAAA..',
+      '..AAAa..l.l.l.l...aAAA..',
+      '..AAAa..l.l.l.l...aAAA..',
+      '..AAAa....l.l.l...aAAA..',
+      '..AAAa....l.l.l...aAAA..',
+      '..AAAA......l.....AAAA..',
+      '............l...........',
+      '........................',
+      '........................',
+    ] },
+    { id: 'crossfade', name: 'Crossfade', about: 'One song fades into the next (experimental)', color: '#ff5fa2', key: 'automix', at: ['Sound', 'Crossfade (experimental)'], also: ['automixLen'], acts: [],
+      cover: [
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '..A..................#..',
+      '..AA................##..',
+      '..AA.A............#.##..',
+      '..AA.AA..........##.##..',
+      '..AA.AA..........##.##..',
+      '..AA.AA.A......#.##.##..',
+      '..AA.AA.AA....##.##.##..',
+      '..AA.AA.AA.A#.##.##.##..',
+      '..AA.AA.AA.A#.##.##.##..',
+      '..AA.AA.AA.A#.##.##.##..',
+      '..AA.AA.AA.A#.##.##.##..',
+      '..AA.AA.AA.A#.##.##.##..',
+      '..AA.AA.AA.A#.##.##.##..',
+      '..AA.AA.AA.A#.##.##.##..',
+      '..AA.AA.AA.A#.##.##.##..',
+      '..aa.aa.aa.aa.aa.aa.aa..',
+      '........................',
+      '........................',
+    ] },
+    { id: 'vinyl', name: 'Vinyl', about: 'The cover as a spinning record', color: '#fa586a', key: 'vinyl', at: ['Misc', 'Experimental'], also: ['vinylSpin'], acts: ['vinyl'],
+      cover: [
+      '........................',
+      '...................llll.',
+      '...................llll.',
+      '........dddddd.....llll.',
+      '......dddddddddd....##..',
+      '....ddddlllllldddd..##..',
+      '....ddllddddddlldd..##..',
+      '...ddldddlllldddldd.##..',
+      '..dddldllddddlldlddd##..',
+      '..ddlddldAAAAdlddldd##..',
+      '..ddldldAAAAAAdldldd##..',
+      '.ddlddldAAAAAAdlddl###..',
+      '.ddlddddAA##AAddddl##...',
+      '.ddlddldAAAAAAdld####...',
+      '..ddldldAAAAAAdld###....',
+      '..ddlddldAAAAdlddldd....',
+      '..dddldllddddlldlddd....',
+      '...ddldddlllldddldd.....',
+      '....ddllddddddlldd......',
+      '....ddddlllllldddd......',
+      '......dddddddddd........',
+      '........dddddd..........',
+      '........................',
+      '........................',
+    ] },
+  ];
+  const FEAT_KEY = 'am-plugin:';
+  // from what is stored: at the start, and after an import
+  const featLoad = () => {
+    for (const f of FEATURES) {
+      let d = null;
+      try { d = JSON.parse(store.get(FEAT_KEY + f.id, 'null')); } catch {}
+      f.gone = !!(d && d.gone);
+      f.off = !f.key && !!d && d.on === false;
+    }
+  };
+  const featSave = f => {
+    if (f.gone || f.off) store.set(FEAT_KEY + f.id, JSON.stringify(f.gone ? { gone: true } : { on: false }));
+    else try { localStorage.removeItem(FEAT_KEY + f.id); } catch {}
+  };
+  featLoad();
+
+  const featOf = id => FEATURES.find(f => f.id === id);
+  const featHere = id => !featOf(id).gone;
+  const featOn = f => !f.gone && (f.key ? !!settings[f.key] : !f.off);
+  const featOwn = f => SETTINGS.filter(s => s.key === f.key || (!f.at[1] && s.group === f.at[0]) || (f.also || []).includes(s.key));
+  const featOfKey = new Map(FEATURES.flatMap(f => featOwn(f).map(s => [s.key, f])));      // a setting's key -> its feature
+  // what a deleted feature had is not offered anywhere: settings (command palette, API) and shortcuts
+  const settingHere = s => !featOfKey.has(s.key) || !featOfKey.get(s.key).gone;
+  // its rows in the settings: also not while it is off and has no switch there to turn it on again (Zen)
+  const settingShown = s => settingHere(s) && !(featOfKey.has(s.key) && featOfKey.get(s.key).off);
+  const liveActions = () => ACTIONS.filter(a => {
+    const f = FEATURES.find(x => x.acts.includes(a.id));
+    return !f || (!f.gone && !f.off);
+  });
+
+  // its rows of SETTINGS without the switch, which the plugin's page has; returns what shows the values again
+  const featRows = (box, f) => {
+    const kit = settingRows(box), list = featOwn(f).filter(s => s.group && s.key !== f.key);
+    if (f.at[1]) { const card = el('div', 'am-set-card', box); list.forEach(s => kit.addRow(s, card)); } else kit.addGroups(list, true);
+    kit.refresh();
+    return kit.refresh;
+  };
+  const featSwitch = f => SETTINGS.find(s => s.key === f.key);
+  const featKeep = f => { if (f.lastKey && settings[f.key]) store.set(f.lastKey, String(settings[f.key])); };
+  const featTurn = (f, on) => {
+    if (f.gone) { f.gone = false; f.off = false; featSave(f); }
+    if (!f.key) { f.off = !on; featSave(f); return; }
+    if (!on) featKeep(f);
+    const last = f.lastKey ? Math.min(featSwitch(f).max, Number(store.get(f.lastKey, 1)) || 1) : 1;
+    if (on !== !!settings[f.key]) applySetting(featSwitch(f), on ? last : 0);
+  };
+  // its settings back to how they come; its switch to v
+  const featDefaults = (f, v) => {
+    const was = f.key && settings[f.key];
+    for (const s of featOwn(f)) settings[s.key] = s.key === f.key ? v : s.def;
+    applySettings();
+    saveSettings();
+    if (f.key && was !== v && featSwitch(f).change) featSwitch(f).change();
+  };
+  // returns what undoes it
+  const featDelete = f => {
+    const set = Object.fromEntries(featOwn(f).map(s => [s.key, settings[s.key]])), off = f.off;
+    const back = f.forget ? f.forget() : () => {};
+    featDefaults(f, 0);
+    f.gone = true;
+    f.off = false;
+    featSave(f);
+    return () => {
+      if (!f.gone) return;                                   // installed again since
+      f.gone = false;
+      f.off = off;
+      featSave(f);
+      back();
+      Object.assign(settings, set);
+      applySettings();
+      saveSettings();
+      if (f.key && set[f.key] && featSwitch(f).change) featSwitch(f).change();
+    };
+  };
+  // after a reset or an import wrote every setting: a deleted feature stays off
+  const featGuard = () => {
+    for (const f of FEATURES) if (f.gone && f.key && settings[f.key]) featDefaults(f, 0);
+  };
   /* ---------- sync loop ---------- */
   let wasPaused = null, wasMuted = null, wasLiked = null, wasShuf = null, wasRep = null, miniShowAt = 0, wasOpen = false, tick = 0;
 
@@ -11170,6 +11659,8 @@
     perfPart('syncSpeed', syncSpeed);                                          // also in zen: the speed stays what it is set to
     perfPart('syncSound', syncSound);                                        // equalizer / spatial (audio.js)
     perfPart('syncAi', syncAi);                                              // AI songs (ai.js)
+    mobileCheck();                                                           // "Not made for mobile" (mobile.js)
+    perfPart('syncApi', syncApi);                                            // scripts' listeners (api.js)
     perfPart('checkPrompts', checkPrompts);                                       // also in zen ("Listen on this device?")
     if (zenEl) return;                                    // zen covers everything: nothing here is visible, save the work
     if (document.hidden) return;                          // a background tab: nothing shows; a full tick on return (below)
@@ -11235,6 +11726,7 @@
   // amOff(): undo everything this script did to the page, so you can check whether a problem is ours or YTM's
   window.amOff = () => {
     tourOff();
+    apiOff();
     clearInterval(timer);
     loopOff = true;
     cancelAnimationFrame(kickRaf);
@@ -11288,6 +11780,7 @@
     vinylOff();
     circleOff();
     changelogOff();
+    mobileOff();
     bgLayer.remove();
     restoreCleared();
     if (bgUrl) URL.revokeObjectURL(bgUrl);
@@ -11300,4 +11793,1098 @@
     for (const v of ['--am-font', '--am-bg-dim', '--am-bg-blur']) html.style.removeProperty(v);
     console.log('[am-bar] off: bar, styles and inline overrides removed');
   };
+  /* ---------- the API for user scripts and the console: player, settings, events ---------- */
+  // plugins.js puts this together with menus, buttons, commands and plugins, as window.r1ytm. The guide is
+  // https://r1ftzy.github.io/projects/r1ytm/api (update it with this file). Everything here only calls what the bar, the
+  // shortcuts and the settings already use, so a script does the same thing a click does. Nothing internal (elements,
+  // the settings object) is handed out: scripts get copies.
+  const apiFail = msg => { throw new TypeError('r1ytm: ' + msg); };
+  const apiNum = (v, what) => typeof v === 'number' && Number.isFinite(v) ? v : apiFail(`${what} must be a number, got ${JSON.stringify(v)}`);
+
+  const apiSong = () => {
+    const m = navigator.mediaSession.metadata;
+    if (!m || !m.title) return null;
+    const id = curVideoId();
+    return { id, title: m.title, artist: m.artist || '', album: m.album || '',
+      art: m.artwork && m.artwork.length ? m.artwork[m.artwork.length - 1].src : '',
+      url: id ? 'https://music.youtube.com/watch?v=' + id : '' };
+  };
+  const apiPaused = () => { const v = video(); return !v || v.paused; };
+  const apiPlay = on => { if (video() && apiPaused() === on) { clickYt('PlayPause')(); kickState(); } };
+
+  const apiPlayer = Object.freeze({
+    get song() { return apiSong(); },
+    get time() { const t = songTime(); return t ? t.cur : 0; },
+    get duration() { const t = songTime(); return t ? t.dur : 0; },
+    get paused() { return apiPaused(); },
+    get liked() { return isLiked(ytLike()); },
+    get shuffle() { const m = ytQueueModes(); return m ? m.shuffle : shuf.classList.contains('am-on'); },
+    get repeat() {
+      const m = ytQueueModes();
+      if (m) return { ALL: 'all', ONE: 'one' }[m.repeat] || 'off';
+      return rep.classList.contains('am-one') ? 'one' : rep.classList.contains('am-on') ? 'all' : 'off';
+    },
+    get volume() { return getVolume(); },                             // 0 to 100
+    set volume(n) { n = Math.round(clamp(apiNum(n, 'volume'), 0, 100)); setVolume(n); volRange.value = String(n); showVolPct(); },
+    get muted() { const v = video(); return !!v && v.muted; },
+    set muted(on) { const v = video(); if (v) v.muted = !!on; },
+    get speed() { return settings.speed / 100; },                     // 0.5 to 2
+    set speed(n) { setSpeed(apiNum(n, 'speed') * 100); },
+    play() { apiPlay(true); },
+    pause() { apiPlay(false); },
+    toggle() { apiPlay(apiPaused()); },
+    next() { clickYt('Next')(); kickState(); },
+    previous() { clickYt('Previous')(); kickState(); },
+    seek(s) { seekSong(apiNum(s, 'seek time')); },
+    like(on = true) { if (isLiked(ytLike()) !== !!on) likeBtn.click(); },
+  });
+
+  /* settings, in values people read: a switch is true / false, a choice is its label ('Left'), a color is '#rrggbb' */
+  const apiKind = s => s.type === 'choice' ? 'choice' : s.type === 'color' || /^visG\d$/.test(s.key) ? 'color'
+    : s.type === 'toggle' || (!s.type && s.min === 0 && s.max === 1) ? 'toggle' : 'number';
+  const API_SETTINGS = SETTINGS.filter(s => s.type !== 'action');      // an action row is a button, it has no value
+  const apiSetting = key => {
+    const s = API_SETTINGS.find(x => x.key === key) || apiFail(`no setting called "${key}". r1ytm.settings.list() shows them all`);
+    if (!settingHere(s)) apiFail(`${key} belongs to a deleted plugin. r1ytm.plugins.turnOn('${featOfKey.get(key).id}') installs it again`);
+    return s;
+  };
+  const apiShow = (s, v) => {
+    const kind = apiKind(s);
+    if (kind === 'toggle') return !!v;
+    if (kind === 'color') return '#' + v.toString(16).padStart(6, '0');
+    if (kind === 'choice') return (s.options.find(o => o[1] === v) || [v])[0];
+    return v;
+  };
+  const apiRead = (s, v) => {
+    const kind = apiKind(s);
+    if (kind === 'toggle') return typeof v === 'boolean' || v === 0 || v === 1 ? +v : apiFail(`${s.key} is a switch: use true or false`);
+    if (kind === 'color') return /^#[0-9a-f]{6}$/i.test(v) ? parseInt(v.slice(1), 16) : apiFail(`${s.key} is a color: use '#rrggbb'`);
+    if (kind === 'choice') {
+      // the label (any case), or the number r1ytm keeps for it
+      const o = s.options.find(([label, n]) => n === v || label.toLowerCase() === String(v).toLowerCase());
+      return o ? o[1] : apiFail(`${s.key} is one of: ${s.options.map(x => x[0]).join(', ')}`);
+    }
+    const step = s.step || 1;
+    v = s.min + Math.round((apiNum(v, s.key) - s.min) / step) * step;
+    return clamp(+v.toFixed(2), s.min, s.lim ? Math.min(s.max, s.lim()) : s.max);
+  };
+  // the open settings panel built again with the new values, at the same place. Not while something in it is being
+  // dragged (it would lose the drag); many changes at once build it once
+  let apiPanelT = 0, apiHeld = false;
+  for (const t of ['pointerdown', 'pointerup', 'pointercancel']) addEventListener(t, () => { apiHeld = t === 'pointerdown'; }, true);
+  const apiPanel = () => {
+    if (plugBusy || apiPanelT || !setEl) return;              // plugin-page.js shows its own changes
+    const go = () => {
+      if (apiHeld) { apiPanelT = setTimeout(go, 150); return; }
+      apiPanelT = 0;
+      if (!setEl) return;
+      const at = [...setEl.querySelectorAll('.am-set, .am-set-pane')].map(n => n.scrollTop);
+      rebuildSettings();
+      setEl.querySelectorAll('.am-set, .am-set-pane').forEach((n, i) => { n.scrollTop = at[i] || 0; });
+    };
+    apiPanelT = setTimeout(go, 0);
+  };
+  const apiSettings = Object.freeze({
+    get(key) { const s = apiSetting(key); return apiShow(s, settings[key]); },
+    // returns the value that is now set (a number is kept inside the setting's limits)
+    set(key, value) {
+      const s = apiSetting(key), v = apiRead(s, value);
+      if (s.disabled && s.disabled()) apiFail(`${key} can't be used here${s.note && s.note() ? ' (' + s.note() + ')' : ''}`);
+      applySetting(s, v);
+      apiPanel();                                                     // the panel, if it is open, shows the new value
+      return apiShow(s, v);
+    },
+    reset(key) { return apiSettings.set(key, apiShow(apiSetting(key), apiSetting(key).def)); },
+    list() {
+      return API_SETTINGS.filter(settingHere).map(s => {
+        const type = apiKind(s), out = { key: s.key, label: s.label || s.key, type, value: apiShow(s, settings[s.key]), default: apiShow(s, s.def) };
+        if (type === 'number') { out.min = s.min; out.max = s.max; }
+        if (type === 'choice') out.options = s.options.map(o => o[0]);
+        return out;
+      });
+    },
+  });
+
+  /* events. The loop calls syncApi() on every tick, in background tabs and in zen too; with no listeners it returns at once */
+  const apiOn = { song: new Set(), play: new Set(), pause: new Set(), time: new Set() };
+  let apiWas = null, apiNextKey = '';
+  const apiNow = () => {
+    const s = apiSong();
+    return { key: s ? [s.id, s.title, s.artist].join('§') : '', paused: apiPaused(), time: apiPlayer.time };
+  };
+  // the listeners are guarded (plugins.js): one that fails never stops the others or the loop
+  const apiTell = (name, data) => { for (const fn of [...apiOn[name]]) fn(data); };
+  const syncApi = () => {
+    apiButtons.forEach(b => b.show());                                // plugins.js: buttons that are on / off
+    if (!Object.values(apiOn).some(l => l.size)) { apiWas = null; return; }
+    if (mixAd()) return;                                              // an ad is not a song
+    const now = apiNow();
+    if (!apiWas) { apiWas = now; apiNextKey = now.key; return; }
+    // YTM changes the id and the names at slightly different moments: tell once they have been the same for a tick
+    const song = now.key !== apiWas.key && now.key === apiNextKey && now.key !== '';
+    apiNextKey = now.key;
+    const was = apiWas;
+    apiWas = { ...now, key: song ? now.key : was.key };
+    if (song) apiTell('song', apiSong());
+    if (now.paused !== was.paused) apiTell(now.paused ? 'pause' : 'play', apiSong());
+    if (now.time !== was.time) apiTell('time', { time: now.time, duration: apiPlayer.duration });
+  };
+  /* ---------- r1ytm Plugins, the plugin manager: an extension of its own (github.com/R1ftzy/r1ytm-plugins) ---------- */
+  // It downloads, keeps and runs plugins; r1ytm never does. Its plugins come in with r1ytm.plugins.add() like any script's.
+  // The two talk with events on the document, their detail is JSON text:
+  //   'r1ytm-manager', from it: { plugins: [ids it has] }. When r1ytm is ready, and after every change
+  //   'r1ytm-manager-do', to it: { type: 'open' | 'delete' | 'restore', id }. It never installs because a page says so
+  // Without it nothing can be deleted, only turned off.
+  const MANAGER_URL = 'https://github.com/R1ftzy/r1ytm-plugins#install';
+  let managerIds = null;                         // a Set; null: the manager is not here
+  const managerDo = (type, id) => document.dispatchEvent(new CustomEvent('r1ytm-manager-do', { detail: JSON.stringify({ type, id }) }));
+  const onManager = e => {
+    let d = null;
+    try { d = JSON.parse(e.detail); } catch {}
+    if (!d || !Array.isArray(d.plugins)) return;
+    const was = managerIds;
+    managerIds = new Set(d.plugins.map(String));
+    // deleted in the manager: gone here at once
+    for (const id of was || []) {
+      const p = plugins.get(id);
+      if (managerIds.has(id) || !p || p.shipped) continue;
+      dropPlugin(p);
+      if (p.saved.on === false) { p.saved.on = null; pluginSave(p); }        // installed again: it is on
+    }
+    if (!was || was.size !== managerIds.size || [...was].some(id => !managerIds.has(id))) apiPanel();
+  };
+  document.addEventListener('r1ytm-manager', onManager);
+  const morePlugins = () => { if (managerIds) managerDo('open'); else window.open(MANAGER_URL, '_blank', 'noopener'); };
+  /* ---------- the Plugins page of the settings ---------- */
+  // A library: what you have as covers, what you can get as a list under it, and a page for each plugin with its switch,
+  // Delete and its options. The options are in the rest of the panel too, on the page they belong to (settings-panel.js:
+  // buildPages). The look and the motion follow Pocket's design language (github.com/R1ftzy/pocket-design): tone
+  // instead of lines, one shape cut in two for what belongs together, and things turn into each other: a cover flies to
+  // where it goes next (to the plugin's page, from the list to the covers and back).
+  const P_BACK = 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z';
+  const P_CHECK = 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z';
+  const P_OPEN = 'M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z';
+  const PLUGIN_GUIDE = 'https://r1ftzy.github.io/projects/r1ytm/make-a-plugin';
+  const PLUG_SOFT = 'cubic-bezier(.32, .72, 0, 1)';
+  const ADDED_PAGE = 'plugin:';        // the settings page of an added plugin: this and its id (its name may be a page's name too)
+
+  /* one list for both kinds: the features (features.js) and what r1ytm.plugins.add() added (plugins.js).
+     here: installed. fixed: no Delete (without the plugin manager, or a script added it). turn(on) also installs. remove() returns what
+     undoes it. rows(box): its options; returns what shows the switch in them, or nothing (then they are built again).
+     null: it has none now */
+  const plugItems = () => [
+    ...FEATURES.map(f => ({ id: f.id, name: f.name, about: f.about, color: f.color, cover: f.cover, error: '', here: !f.gone, on: featOn(f), fixed: !managerIds,
+      rows: f.gone || f.off ? null : box => (f.rows || featRows)(box, f), turn: on => featTurn(f, on), remove: () => featDelete(f) })),
+    ...[...plugins.values()].map(p => ({ id: p.id, name: p.name, about: p.about, color: p.color, cover: p.cover, error: p.error,
+      here: pluginHere(p), on: !!p.run, fixed: !managerIds || !(p.shipped || managerIds.has(p.id)),
+      rows: p.run && p.run.options ? box => { addedRows(p, box); } : null, turn: on => switchPlugin(p, on), remove: () => deletePlugin(p) })),
+  ];
+  const plugItem = id => plugItems().find(x => x.id === id);
+
+  let plugPick = '';                   // the plugin whose page is open; '': the shelf (kept between openings)
+  let plugView = null;                 // { head, box, state, rows } of the panel that is open; state() and rows(): show what changed
+  let plugAt = 0;                      // where its heading was on the screen, for the way back
+  // what the page changes itself it also shows itself: the panel is not built again for it (api.js: apiPanel)
+  let plugBusy = false;
+  const plugDo = fn => {
+    plugBusy = true;
+    try { return fn(); } finally {
+      plugBusy = false;
+      if (setPages) setPages.again();  // its settings and shortcuts came or went
+      try { syncGuideEntry(); } catch {}                     // Zen's sidebar entry
+    }
+  };
+
+  const coverSvg = rows => {
+    const s = svgEl('svg', { viewBox: `0 0 ${rows[0].length} ${rows.length}`, 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' });
+    rows.forEach((row, y) => {
+      for (const m of row.matchAll(/([^.])\1*/g)) svgEl('rect', { x: m.index, y, width: m[0].length, height: 1, style: 'fill: ' + COVER_COLORS[m[1]] }, s);
+    });
+    return s;
+  };
+  // the cover: always a square, so it can grow and shrink into any other place of it
+  const plugCover = (x, parent) => {
+    const c = el('span', 'am-pc', parent);
+    c.dataset.plug = x.id;
+    c.append(x.cover ? coverSvg(x.cover) : svg(P_PLUGIN));
+    return c;
+  };
+  const plugPaint = (n, x) => {
+    n.style.setProperty('--plug', x.color);
+    n.classList.toggle('am-on', x.on);
+  };
+
+  const plugShelf = box => {
+    const items = plugItems(), mine = items.filter(x => x.here), more = items.filter(x => !x.here);
+    if (pluginSafe) el('div', 'am-set-subhead', box).textContent = 'Safe mode: added plugins start off';
+    const grid = el('div', 'am-plug-grid', box);
+    const tiles = mine.map(({ id, name }) => {
+      const t = el('button', 'am-pt', grid);
+      plugCover(plugItem(id), t);
+      el('span', 'am-pt-name', t).textContent = name;
+      const s = el('span', 'am-pt-sub', t);
+      t.addEventListener('click', () => plugOpen(id));
+      return () => {
+        const x = plugItem(id);
+        if (!x) return;
+        plugPaint(t, x);
+        s.classList.toggle('am-plug-err', !!x.error);
+        s.textContent = x.error ? 'Stopped' : x.on ? 'On' : 'Off';
+      };
+    });
+    plugView.state = () => tiles.forEach(f => f());
+    plugView.state();
+    el('div', 'am-set-subhead', box).textContent = 'Get more';
+    const list = el('div', 'am-plug-more', box);
+    for (const x of more) {
+      const r = el('div', 'am-pr', list);
+      plugPaint(r, x);
+      const b = el('button', 'am-pr-main', r);
+      plugCover(x, b);
+      const tx = el('span', 'am-pr-text', b);
+      el('span', 'am-pt-name', tx).textContent = x.name;
+      el('span', 'am-pt-sub', tx).textContent = x.about;
+      b.addEventListener('click', () => plugOpen(x.id));
+      const get = el('button', 'am-plug-pill', r);
+      get.textContent = 'Install';
+      get.setAttribute('aria-label', 'Install ' + x.name);
+      get.addEventListener('click', () => {
+        plugGo(() => plugDo(() => x.turn(true)));
+        const t = plugView.box.querySelector(`.am-pt > [data-plug="${x.id}"]`);
+        if (t) t.parentElement.focus({ preventScroll: true });
+      });
+    }
+    const browse = el('button', 'am-pr am-pr-main', list);
+    el('span', 'am-pc', browse).append(svg(P_PLUGIN));
+    browse.style.setProperty('--plug', '#fa586a');
+    const bt = el('span', 'am-pr-text am-pr-grow', browse);
+    el('span', 'am-pt-name', bt).textContent = 'Browse plugins';
+    el('span', 'am-pt-sub', bt).textContent = managerIds ? 'In r1ytm Plugins' : 'Get r1ytm Plugins on GitHub';
+    browse.append(svg(P_OPEN));
+    browse.addEventListener('click', morePlugins);
+    const make = el('button', 'am-pr am-pr-main am-pr-new', list);
+    el('span', 'am-pc', make);
+    el('span', 'am-pt-name', make).textContent = 'Make your own';
+    make.append(svg(P_OPEN));
+    make.addEventListener('click', () => window.open(PLUGIN_GUIDE, '_blank', 'noopener'));
+  };
+
+  const plugPage = (box, id) => {
+    let x = plugItem(id);
+    const hero = el('div', 'am-plug-hero', box);
+    plugCover(x, hero);
+    const tx = el('div', 'am-ph-text', hero);
+    el('div', 'am-ph-name', tx).textContent = x.name;
+    el('div', 'am-ph-about', tx).textContent = x.about;
+    const err = el('div', 'am-ph-about am-plug-err', tx);
+    // one shape, cut in pieces: the switch and Delete. Not installed: whole again, to install
+    const pipe = el('div', 'am-pipe', hero);        // white: the thing to do; gray with a check: it is on
+    const sw = el('button', 'am-pipe-a', pipe), del = x.fixed ? null : el('button', 'am-pipe-b', pipe);
+    sw.append(svg(P_CHECK));
+    const word = el('span', null, sw);
+    if (del) {
+      el('span', null, del).textContent = 'Delete';
+      del.setAttribute('aria-label', 'Delete ' + x.name);
+    }
+    const opts = el('div', 'am-plug-rows', box);
+    const state = () => {
+      x = plugItem(id);
+      if (!x) return;
+      plugPaint(hero, x);
+      word.textContent = !x.here ? 'Install' : x.on ? 'On' : 'Turn on';
+      sw.setAttribute('aria-label', (x.here ? '' : 'Install ') + x.name);
+      if (x.here) { sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(x.on)); }
+      else { sw.removeAttribute('role'); sw.removeAttribute('aria-checked'); }
+      if (del) { del.classList.toggle('am-out', !x.here); del.disabled = !x.here; }
+      err.textContent = x.error;
+      err.hidden = !x.error;
+    };
+    let refresh = null;
+    // rise: they come up when they were not there. anew: built again, any of them may have changed elsewhere
+    const rows = (rise, anew) => {
+      if (x.rows && refresh && !anew) { refresh(); return; }
+      const had = !!opts.firstChild;
+      opts.replaceChildren();
+      refresh = (x.rows && x.rows(opts)) || null;
+      if (rise && !had) plugRise([...opts.children]);
+    };
+    sw.addEventListener('click', () => { plugDo(() => x.turn(!x.here || !x.on)); state(); rows(true); });
+    if (del) del.addEventListener('click', () => {
+      const undo = plugDo(() => x.remove());
+      if (plugItem(id)) {
+        state();
+        rows();
+        sw.focus({ preventScroll: true });
+      } else plugHome();                                     // one of the plugin manager is not here any more
+      toast(x.name + ' deleted', { label: 'Undo', run: () => {
+        plugDo(undo);
+        if (!plugView || !plugView.box.isConnected) return;
+        if (plugPick) plugSync(); else plugGo(() => {});
+      } });
+    });
+    plugView.state = state;
+    plugView.rows = rows;
+    state();
+    rows();
+  };
+  // shows again what is on, off or stopped: it was changed elsewhere in the panel
+  const plugSync = () => {
+    if (!plugView || !plugView.state || !plugView.box.isConnected) return;
+    plugView.state();
+    if (plugView.rows) plugView.rows(true, true);
+  };
+
+  const plugDraw = () => {
+    const { box, head } = plugView, x = plugPick && plugItem(plugPick);
+    if (!x) plugPick = '';
+    box.replaceChildren();
+    plugView.state = plugView.rows = null;
+    head.classList.toggle('am-open', !!x);
+    const back = head.querySelector('.am-plug-back');
+    if (back) { back.disabled = !x; back.tabIndex = x ? 0 : -1; }
+    if (x) plugPage(box, x.id); else plugShelf(box);
+  };
+  // small things come up one after the other
+  const plugRise = nodes => {
+    if (reduceMotion.matches) return;
+    nodes.slice(0, 24).forEach((n, i) => n.animate([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }],
+      { duration: dur(260), delay: dur(Math.min(i, 11) * 30 + 50), easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
+  };
+  // draw again after change(): each cover flies from where it was to where it is now, the rest comes up. scroll(): puts
+  // the page where it should be, before the new places are read
+  const plugGo = (change, scroll, back) => {
+    const { box } = plugView, covers = () => [...box.querySelectorAll('.am-pc[data-plug]')];
+    const was = new Map(covers().map(c => [c.dataset.plug, c.getBoundingClientRect()]));
+    change();
+    plugDraw();
+    if (scroll) scroll();
+    if (reduceMotion.matches) return;
+    const flying = new Set();
+    for (const c of covers()) {
+      const a = was.get(c.dataset.plug), b = c.getBoundingClientRect();
+      if (!a || !b.width || (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.width - b.width) < 1)) { if (a) flying.add(c); continue; }
+      flying.add(c);
+      c.classList.add('am-fly');
+      c.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` }, { transform: 'none' }],
+        { duration: dur(back ? 340 : 420), easing: PLUG_SOFT }).finished.catch(() => {}).then(() => c.classList.remove('am-fly'));
+    }
+    // a cover that was not there comes up with its name; beside one that flies, only the words do
+    plugRise([...box.querySelectorAll('.am-pt, .am-pr, .am-set-subhead, .am-ph-text, .am-pipe, .am-plug-rows > *')]
+      .filter(n => !n.closest('.am-plug-rows') || n.parentElement.matches('.am-plug-rows'))
+      .flatMap(n => [...flying].some(c => n.contains(c)) ? [...n.querySelectorAll('.am-pt-name, .am-pt-sub, .am-plug-pill')] : [n]));
+  };
+  const plugOpen = id => {
+    const { head, box } = plugView;
+    plugAt = setPages.from(head);
+    // all of the page in view: not above the top, not under the end
+    plugGo(() => { plugPick = id; }, () => setPages.hold(head,
+      Math.max(20, Math.min(plugAt, box.closest('.am-set-pane, .am-set').clientHeight - head.offsetHeight - box.offsetHeight - 60))));
+    plugView.box.querySelector('.am-pipe-a').focus({ preventScroll: true });
+  };
+  // from a plugin's page back to the shelf; false when that is where we are
+  const plugHome = () => {
+    if (!plugPick || !plugView || !plugView.box.isConnected) return false;
+    const id = plugPick;
+    plugGo(() => { plugPick = ''; }, () => setPages.hold(plugView.head, plugAt), true);
+    const c = plugView.box.querySelector(`[data-plug="${id}"]`);
+    if (c) c.closest('button').focus({ preventScroll: true });
+    return true;
+  };
+
+  // built by openSettings (settings-panel.js)
+  const buildPluginSettings = p => {
+    const head = el('div', 'am-set-group am-plug-head', p);
+    const b = el('button', 'am-plug-back', head);
+    b.setAttribute('aria-label', 'Back to all plugins');
+    b.append(svg(P_BACK));
+    b.addEventListener('click', plugHome);
+    head.append('Plugins');
+    plugView = { head, box: el('div', 'am-plug-stage', p), state: null, rows: null };
+    // an option can be the switch too (the equalizer's dot, Off of AI songs)
+    for (const t of ['click', 'change', 'keyup']) plugView.box.addEventListener(t, () => { if (plugView.state) plugView.state(); });
+    plugDraw();
+  };
+  // the settings an added plugin registered, on a page of its own (settings-panel.js: buildPages)
+  const buildAddedSettings = p => { for (const x of plugins.values()) if (x.run && x.run.options) addedPage(x, p); };
+  const addedPage = (p, box) => {
+    const h = el('div', 'am-set-group', box);
+    h.textContent = p.name;
+    h.dataset.page = ADDED_PAGE + p.id;
+    addedRows(p, box);
+  };
+  const addedRows = (p, box) => {
+    const card = el('div', 'am-set-card', box);
+    const { opts, get, set } = p.run.options;
+    for (const o of opts) {
+      const now = () => get(o.key), put = v => set(o.key, v, true);
+      if (o.kind === 'number') { ui.range(card, o.label, o.min, o.max, o.step, o.unit, now, put); continue; }
+      if (o.kind === 'toggle') { ui.toggle(card, o.label, now, v => put(!!v)); continue; }
+      const r = ui.row(card, 'am-set-inline');
+      el('div', 'am-set-label', el('div', 'am-set-ltext', r)).textContent = o.label;
+      if (o.kind === 'choice') ui.seg(r, o.options.map(x => [String(x), x]), now, put);
+      else if (o.kind === 'color') ui.color(r, now(), put).setAttribute('aria-label', o.label);
+      else {
+        const i = el('input', 'am-plug-text', r);
+        i.type = 'text';
+        i.value = now();
+        i.setAttribute('aria-label', o.label);
+        i.addEventListener('change', () => put(i.value));
+      }
+    }
+  };
+
+  /* a link from the website: music.youtube.com/?r1ytm-plugin=<id> opens that plugin's page. It never installs or turns
+     on anything by itself */
+  let plugLinkT = 0;
+  (() => {
+    let id = '';
+    try { id = new URL(performance.getEntriesByType('navigation')[0].name).searchParams.get('r1ytm-plugin') || ''; } catch {}
+    if (!id) return;
+    let tries = 0;
+    const go = () => {
+      if (document.hidden || mobEl || zenEl || tourEl || clEl || gmEl) { if (++tries < 300) plugLinkT = setTimeout(go, 1000); return; }
+      try {                                                  // once: not again on a reload
+        const u = new URL(location.href);
+        if (u.searchParams.has('r1ytm-plugin')) { u.searchParams.delete('r1ytm-plugin'); history.replaceState(history.state, '', u); }
+      } catch {}
+      if (!plugItem(id)) {                                   // one of the store
+        if (managerIds) managerDo('open', id); else toast('Get r1ytm Plugins to install this', { label: 'Get it', run: morePlugins });
+        return;
+      }
+      plugPick = id;
+      setCat = 'Plugins';
+      if (setEl) rebuildSettings(); else openSettings();
+      if (!settings.setLayout) setPages.hold(plugView.head, 12);
+    };
+    plugLinkT = setTimeout(go, 1500);
+  })();
+
+  const plugStyle = el('style', null, document.head);
+  plugStyle.textContent = `
+    .am-plug-stage { --spring: cubic-bezier(.3, 1.5, .5, 1); --soft: ${PLUG_SOFT}; position: relative; container-type: inline-size; }
+    @supports (transition-timing-function: linear(0, 1)) {
+      .am-plug-stage { --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161,
+        1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1); } }
+    /* the heading, and the way back in front of it on a plugin's page */
+    .am-plug-head { display: flex; align-items: center; }
+    .am-plug-back { all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 0; height: 34px; margin-block: -4px; border-radius: 50%; cursor: pointer;
+      opacity: 0; scale: .6; pointer-events: none; background: rgb(255 255 255 / .08);
+      transition: width .35s cubic-bezier(.32, .72, 0, 1), margin .35s cubic-bezier(.32, .72, 0, 1), opacity .2s, scale .35s cubic-bezier(.2, .8, .2, 1), background .2s; }
+    .am-open > .am-plug-back { width: 34px; margin-right: 12px; opacity: 1; scale: 1; pointer-events: auto; }
+    .am-plug-back svg { width: 22px; height: 22px; fill: #fff; }
+    .am-plug-back:active { scale: .9; }
+    .am-plug-stage button { -webkit-tap-highlight-color: transparent; }
+
+    .am-pc { position: relative; display: grid; place-items: center; box-sizing: border-box; aspect-ratio: 1; border-radius: 20%; transform-origin: 0 0;
+      background: rgb(255 255 255 / .07); transition: background .3s, scale .4s var(--spring); }
+    .am-pc > svg { width: 72%; height: 72%; fill: var(--plug); filter: saturate(.15) brightness(.72); transition: filter .3s; }
+    .am-on .am-pc, .am-pr .am-pc { background: color-mix(in srgb, var(--plug) 26%, #17171a); }
+    .am-on .am-pc > svg, .am-pr .am-pc > svg { filter: none; }
+    .am-pc.am-fly { z-index: 2; }
+
+    .am-plug-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; margin-bottom: 22px; }
+    .am-pt { all: unset; box-sizing: border-box; display: block; min-width: 0; cursor: pointer; }
+    .am-pt > .am-pc { margin-bottom: 8px; }
+    .am-pt-name { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.3; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .am-pt-sub { display: block; font-size: 12px; line-height: 1.35; color: rgb(255 255 255 / .55); }
+    .am-pt > .am-pt-name, .am-pt > .am-pt-sub { padding: 0 3px; }
+    .am-pt:active > .am-pc { scale: .95; transition: background .3s, scale .12s; }
+    .am-pt:focus-visible > .am-pc, .am-plug-stage button:not(.am-pt, .am-set-switch, .am-set-segbtn):focus-visible, .am-plug-back:focus-visible {
+      outline: 2px solid #fff; outline-offset: 2px; }
+
+    /* one block, cut into rows */
+    .am-plug-more { display: grid; gap: 4px; }
+    .am-pr { all: unset; box-sizing: border-box; display: flex; align-items: center; min-width: 0; min-height: 60px; border-radius: 9px; background: rgb(255 255 255 / .06);
+      transition: background .2s; }
+    .am-pr:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+    .am-pr:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+    .am-pr-main { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 60px; padding: 8px 10px; cursor: pointer;
+      border-radius: inherit; transition: scale .4s var(--spring); }
+    .am-pr.am-pr-main { background: rgb(255 255 255 / .06); border-radius: 9px; padding-right: 20px; }
+    .am-pr.am-pr-main:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+    .am-pr.am-pr-main:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+    .am-pr-grow { flex: 1; }
+    .am-pr-main:active { scale: .985; transition: scale .12s; }
+    .am-pr .am-pc { flex: none; width: 44px; }
+    .am-pr-text { min-width: 0; }
+    .am-pr-new > .am-pt-name { flex: 1; color: rgb(255 255 255 / .8); }
+    .am-pr-new > .am-pc { background: linear-gradient(#fff 0 0) center / 14px 2px no-repeat, linear-gradient(#fff 0 0) center / 2px 14px no-repeat;
+      border: 1.5px dashed rgb(255 255 255 / .28); }
+    .am-pr.am-pr-main > svg { flex: none; width: 17px; height: 17px; fill: rgb(255 255 255 / .55); }
+    .am-plug-pill { all: unset; box-sizing: border-box; flex: none; margin-right: 12px; padding: 9px 16px; border-radius: 18px; font-size: 13px; font-weight: 600; cursor: pointer;
+      background: rgb(255 255 255 / .12); color: #fff; transition: background .2s, scale .4s var(--spring); }
+    .am-plug-pill:active { scale: .94; transition: background .2s, scale .12s; }
+
+    /* a plugin's page */
+    .am-plug-hero { display: grid; grid-template-columns: 116px minmax(0, 1fr); column-gap: 20px; align-items: center; margin-top: 18px; }
+    .am-plug-hero > .am-pc { grid-row: 1 / 3; }
+    .am-ph-text { align-self: end; }
+    .am-ph-name { font-size: 20px; font-weight: 700; line-height: 1.25; color: #fff; }
+    .am-ph-about { margin-top: 3px; font-size: 13px; line-height: 1.4; color: rgb(255 255 255 / .62); }
+    .am-pipe { display: flex; align-self: start; margin-top: 14px; }
+    .am-pipe > button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; flex: none; width: 92px; min-height: 40px; margin-left: 4px;
+      overflow: hidden; white-space: nowrap; font-size: 13.5px; font-weight: 600; cursor: pointer; background: rgb(255 255 255 / .1); color: #fff; border-radius: 9px;
+      transition: background .25s, color .25s, border-radius .42s var(--soft), width .42s var(--soft), margin .42s var(--soft), opacity .25s, scale .4s var(--spring); }
+    .am-pipe > .am-pipe-a { width: 104px; margin-left: 0; border-top-left-radius: 20px; border-bottom-left-radius: 20px; background: #fff; color: #141013; }
+    .am-on > .am-pipe > .am-pipe-a { background: rgb(255 255 255 / .1); color: #fff; }
+    .am-pipe > .am-out { width: 0; margin-left: 0; opacity: 0; pointer-events: none; transition-duration: .25s, .25s, .42s, .42s, .42s, .1s, .4s; }
+    /* the last piece that is there has the round end */
+    .am-pipe > button:not(.am-out):not(:has(~ button:not(.am-out))) { border-top-right-radius: 20px; border-bottom-right-radius: 20px; }
+    .am-pipe > button:active { scale: .96; transition: background .25s, color .25s, scale .12s; }
+    .am-pipe svg { width: 0; height: 17px; margin-right: 0; fill: currentColor; opacity: 0; transition: width .35s var(--soft), margin .35s var(--soft), opacity .2s; }
+    .am-on .am-pipe-a > svg { width: 17px; margin-right: 6px; opacity: 1; }
+    .am-plug-rows { margin-top: 24px; }
+    /* narrow (a phone, the Legacy layout): the buttons under it, as wide as the page */
+    @container (max-width: 460px) {
+      .am-plug-hero { grid-template-columns: 84px minmax(0, 1fr); column-gap: 16px; }
+      .am-plug-hero > .am-pc { grid-row: 1; }
+      .am-ph-text { align-self: center; }
+      .am-pipe { grid-column: 1 / -1; margin-top: 16px; }
+      .am-pipe > .am-pipe-a { flex: 1; }
+    }
+    .am-plug-err { color: #ff8a80; overflow-wrap: anywhere; }
+    .am-plug-text { all: unset; box-sizing: border-box; width: 180px; max-width: 50%; padding: 6px 10px; border-radius: 8px; font-size: 13px; background: rgb(255 255 255 / .08); }
+    .am-plug-text:focus { background: rgb(255 255 255 / .14); }
+    @media (hover: hover) {
+      .am-pt:hover > .am-pc, .am-pr-main:hover .am-pc { filter: brightness(1.18); }
+      .am-pr:has(.am-pr-main:hover), .am-pr.am-pr-main:hover { background: rgb(255 255 255 / .09); }
+      .am-plug-pill:hover, .am-plug-back:hover, .am-pipe > button:hover, .am-on > .am-pipe > .am-pipe-a:hover { background: rgb(255 255 255 / .19); }
+      .am-pipe > .am-pipe-a:hover { background: rgb(255 255 255 / .85); }
+    }
+    @media (prefers-reduced-motion: reduce) { .am-plug-stage *, .am-plug-back { transition: none !important; } }
+    .am-bar.am-page-mode .am-plug-btn { display: none; }
+  `;
+  /* ---------- plugins, and window.r1ytm itself ---------- */
+  // A plugin is { id, name, start(r1ytm) }. start() gets its own r1ytm object: everything added through it (listeners,
+  // menu items, buttons, commands, styles) is kept in one list and taken away when the plugin is turned off, without a
+  // reload. Some come with r1ytm (plugins/*.js, see build.mjs), off until turned on. The others come from the plugin manager
+  // (manager.js): r1ytm never downloads code, which the add-on stores don't allow. A script on the page can add its own.
+  // Kept per plugin, in localStorage "am-plugin:<id>": { on, set (its settings), data (its storage) }. { gone: true }: deleted,
+  // which needs the plugin manager. features.js has r1ytm's older features that are plugins too; plugin-page.js shows both in the settings.
+  // The guide is https://r1ftzy.github.io/projects/r1ytm/make-a-plugin (update it with this file).
+  const P_PLUGIN = 'M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z';
+  const PLUGIN_FAILS = 10;                       // the same part of a plugin failing this many times in a row stops it
+  const PLUGIN_KEY = 'am-plugin:';
+  const API_ID = /^[\w-]{1,40}$/;
+  // ?r1ytm-safe in the address YouTube Music was opened with: no plugin starts by itself (YTM may have changed it since)
+  const pluginSafe = (() => {
+    try { return /[?&]r1ytm-safe\b/.test(performance.getEntriesByType('navigation')[0].name); } catch { return false; }
+  })();
+
+  /* a "run": one start of a plugin (or all scripts that are not plugins, together), with what it added */
+  const newRun = plugin => ({ plugin, offs: [], dead: false, options: null });
+  const looseRun = newRun(null);
+  // off() is kept to be called when the run ends; returned too, to take the thing away earlier
+  const apiKeep = (run, off) => {
+    const f = () => {
+      const i = run.offs.indexOf(f);
+      if (i < 0) return;
+      run.offs.splice(i, 1);
+      off();
+    };
+    run.offs.push(f);
+    if (run.dead) f();                           // added by a plugin that was turned off meanwhile (after an await)
+    return f;
+  };
+  const endRun = run => {
+    run.dead = true;
+    for (const f of [...run.offs].reverse()) { try { f(); } catch (e) { console.error('[am-bar] a plugin failed while it stopped:', e); } }
+  };
+  const apiFailed = (run, what, e) => {
+    const p = run.plugin;
+    console.error(`[am-bar] ${p ? `plugin "${p.id}"` : 'a script'}: ${what} failed:`, e);
+    if (p) p.error = `${what}: ${(e && e.message) || e}`;
+  };
+  // every function a script gives is called through this: an error in it stays in it
+  const guard = (run, what, fn) => {
+    let fails = 0;
+    const failed = e => {
+      if (run.dead) return;
+      apiFailed(run, what, e);
+      if (++fails >= PLUGIN_FAILS && run.plugin) {
+        stopPlugin(run.plugin);
+        toast(`${run.plugin.name} was turned off: it keeps failing`);
+      }
+    };
+    return (...args) => {
+      if (run.dead) return undefined;
+      try {
+        const r = fn(...args);
+        if (r && typeof r.then === 'function') r.then(() => { fails = 0; }, failed);
+        else fails = 0;
+        return r;
+      } catch (e) { failed(e); return undefined; }
+    };
+  };
+  const apiFn = (v, what) => typeof v === 'function' ? v : apiFail(`${what} must be a function`);
+  const apiDef = (d, what) => d && typeof d === 'object' ? d : apiFail(`${what} needs an object`);
+  // a text that can also be a function giving one
+  const apiText = (run, v, what) => typeof v === 'function' ? guard(run, what, v) : typeof v === 'string' && v ? () => v : apiFail(`${what} must be a text`);
+  // one of the bar's own icons by name ('heart'), or an SVG path on a 24 x 24 grid
+  const apiIcon = icon => svg(icon === undefined ? P_PLUGIN : typeof icon !== 'string' ? apiFail('icon must be a text')
+    : Object.hasOwn(P, icon) ? P[icon] : /^\s*[Mm][\s\d.,+-]/.test(icon) ? icon : apiFail(`no icon called "${icon}". Icons: ${Object.keys(P).join(', ')}, or an SVG path`));
+
+  /* menu items: in the bar's 3-dot menu and in every song / album / playlist / artist menu, in a group of their own */
+  const API_KINDS = ['song', 'album', 'playlist', 'artist'];
+  const apiMenuAdds = [];
+  const apiMenu = (model, t) => {
+    if (!apiMenuAdds.length || !t || !t.id) return model;
+    const item = Object.freeze({ kind: t.kind, id: t.id, title: t.title || '', subtitle: t.sub || '', url: linkFor(t, 'music'),
+      playing: t.kind === 'song' && t.id === curVideoId() });
+    const own = apiMenuAdds.filter(a => a.kinds.includes(t.kind) && a.show(item))
+      .map(a => ({ svg: a.icon, label: String(a.label(item) || ''), run: () => a.run(item) })).filter(x => x.label);
+    if (own.length) model.groups.splice(-1, 0, own);         // before the last, quieter group (Report...)
+    return model;
+  };
+
+  /* buttons in the bar, before the volume */
+  const apiButtons = new Set();
+  const apiButtonsH = () => apiButtons.size * 34;             // the room they take in an upright bar (bar-position.js)
+
+  /* a key as people write it ('Alt+Shift+X') as the combination keys.js keeps ('Alt+Shift+KeyX') */
+  const apiCombo = key => {
+    if (!key) return '';
+    const parts = String(key).split('+').map(s => s.trim()), k = parts.pop();
+    const mods = parts.map(m => ['Ctrl', 'Alt', 'Shift', 'Meta'].find(x => x.toLowerCase() === m.toLowerCase()) || apiFail(`"${key}": use Ctrl, Alt, Shift or Meta before the key`));
+    const code = /^[a-z]$/i.test(k) ? 'Key' + k.toUpperCase() : /^\d$/.test(k) ? 'Digit' + k : /^[A-Z][A-Za-z0-9]+$/.test(k) ? k : apiFail(`"${key}" is not a key`);
+    return ['Ctrl', 'Alt', 'Shift', 'Meta'].filter(m => mods.includes(m)).concat(code).join('+');
+  };
+
+  /* what is kept for a plugin */
+  const pluginLoad = id => {
+    let d = null;
+    try { d = JSON.parse(store.get(PLUGIN_KEY + id, 'null')); } catch {}
+    const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    d = obj(d);
+    return { on: typeof d.on === 'boolean' ? d.on : null, set: obj(d.set), data: obj(d.data), ...(d.gone === true ? { gone: true } : {}) };
+  };
+  // never switched (on: null): a plugin that comes with r1ytm is off, one a script adds is on
+  const pluginSavedFor = p => { const s = pluginLoad(p.id); if (s.on === null && !p.shipped) s.on = true; return s; };
+  const pluginHere = p => !p.shipped || !p.saved.gone;
+  const pluginSave = p => {
+    const s = JSON.stringify(p.saved);
+    store.set(PLUGIN_KEY + p.id, s);
+    return store.get(PLUGIN_KEY + p.id, '') === s;            // false: the browser's storage is full or off
+  };
+
+  /* a plugin's own settings. The kind of row follows from the default: true / false a switch, options a choice, a number
+     a slider, '#rrggbb' a color, any other text a text box */
+  const optionKind = o => o.options ? 'choice' : typeof o.default === 'boolean' ? 'toggle' : typeof o.default === 'number' ? 'number'
+    : /^#[0-9a-f]{6}$/i.test(o.default) ? 'color' : 'text';
+  const optionOk = (o, v) => o.kind === 'choice' ? o.options.includes(v) : o.kind === 'number' ? typeof v === 'number' && v >= o.min && v <= o.max
+    : o.kind === 'color' ? /^#[0-9a-f]{6}$/i.test(v) : typeof v === typeof o.default;
+  const readOption = d => {
+    apiDef(d, 'a setting');
+    if (!API_ID.test(d.key)) apiFail(`"${d.key}" can't be a setting's key: use letters, numbers, - and _`);
+    const o = { key: d.key, label: String(d.label || d.key), default: d.default, options: d.options ? [...d.options] : null };
+    if (!['boolean', 'number', 'string'].includes(typeof o.default)) apiFail(`setting "${o.key}" needs a default (true / false, a number or a text)`);
+    o.kind = optionKind(o);
+    if (o.kind === 'number') {
+      Object.assign(o, { min: apiNum(d.min ?? 0, `${o.key}: min`), max: apiNum(d.max ?? 100, `${o.key}: max`), step: apiNum(d.step ?? 1, `${o.key}: step`), unit: String(d.unit || '') });
+    }
+    if (!optionOk(o, o.default)) apiFail(`setting "${o.key}": the default is not one of its values`);
+    return o;
+  };
+  const registerOptions = (run, list, onChange) => {
+    if (run.options) apiFail('settings.register() can be called once: give it all the settings');
+    if (!Array.isArray(list)) apiFail('settings.register() needs a list of settings');
+    const p = run.plugin, opts = list.map(readOption);
+    if (new Set(opts.map(o => o.key)).size !== opts.length) apiFail('two settings have the same key');
+    const changed = onChange === undefined ? null : guard(run, 'settings listener', apiFn(onChange, 'onChange'));
+    const find = key => opts.find(o => o.key === key) || apiFail(`no setting called "${key}" in this plugin`);
+    const get = key => { const o = find(key), v = p.saved.set[key]; return Object.hasOwn(p.saved.set, key) && optionOk(o, v) ? v : o.default; };
+    // fromPanel: the row that was used already shows it
+    const set = (key, v, fromPanel) => {
+      const o = find(key);
+      if (!optionOk(o, v)) apiFail(`${key} can't be ${JSON.stringify(v)}${o.options ? '. It is one of: ' + o.options.join(', ') : o.kind === 'number' ? `. It goes from ${o.min} to ${o.max}` : ''}`);
+      if (get(key) === v) return;
+      p.saved.set[key] = v;
+      pluginSave(p);
+      if (!fromPanel) apiPanel();
+      if (changed) changed(key, v);
+    };
+    run.options = { opts, get, set };
+    apiPanel();
+    return Object.freeze({ get, set: (key, v) => set(key, v) });
+  };
+
+  /* the r1ytm object, for one run */
+  const apiFor = run => {
+    const p = run.plugin;
+    const out = {
+      version: VERSION,
+      player: apiPlayer,
+      settings: Object.freeze({ ...apiSettings,
+        register: (list, onChange) => p ? registerOptions(run, list, onChange) : apiFail('settings.register() is for plugins: see r1ytm.plugins.add()') }),
+      on(name, fn) {
+        if (!Object.hasOwn(apiOn, name)) apiFail(`no event called "${name}". Events: ${Object.keys(apiOn).join(', ')}`);
+        const g = guard(run, `"${name}" listener`, apiFn(fn, 'the listener'));
+        if (!apiWas) { apiWas = apiNow(); apiNextKey = apiWas.key; }     // what changes from here on counts
+        apiOn[name].add(g);
+        return apiKeep(run, () => apiOn[name].delete(g));
+      },
+      // everything the shortcuts and the command palette can do. false: not now (zen mode covers the page)
+      run(id) {
+        const a = liveActions().find(x => x.id === id) || apiFail(`no action called "${id}". r1ytm.actions() shows them all`);
+        if (zenEl) return false;
+        a.run();
+        kickState();
+        return true;
+      },
+      actions: () => liveActions().map(a => ({ id: a.id, label: a.label, shortcut: keyOf(a) ? showCombo(keyOf(a)) : '' })),
+      toast(text, button) {
+        toast(String(text), button && { label: String(apiDef(button, 'the button').label), run: guard(run, 'toast button', apiFn(button.run, 'run')) });
+      },
+      css(text) {
+        const s = el('style', null, document.head);
+        s.textContent = String(text);
+        return apiKeep(run, () => s.remove());
+      },
+      menu: Object.freeze({
+        add(d) {
+          apiDef(d, 'menu.add()');
+          const kinds = d.kinds === undefined ? ['song'] : [].concat(d.kinds);
+          for (const k of kinds) if (!API_KINDS.includes(k)) apiFail(`no kind called "${k}". Kinds: ${API_KINDS.join(', ')}`);
+          const a = { kinds, icon: apiIcon(d.icon), label: apiText(run, d.label, 'a menu label'),
+            show: d.show === undefined ? () => true : guard(run, 'menu show()', apiFn(d.show, 'show')), run: guard(run, 'menu item', apiFn(d.run, 'run')) };
+          apiMenuAdds.push(a);
+          return apiKeep(run, () => { apiMenuAdds.splice(apiMenuAdds.indexOf(a), 1); });
+        },
+      }),
+      bar: Object.freeze({
+        // label and active can be functions: they are asked again 4 times a second
+        addButton(d) {
+          apiDef(d, 'bar.addButton()');
+          const label = apiText(run, d.label, 'a button label'), icon = apiIcon(d.icon), press = guard(run, 'button', apiFn(d.run, 'run'));
+          const active = d.active === undefined ? null : guard(run, 'button active()', apiFn(d.active, 'active'));
+          const b = el('button', 'am-btn am-plug-btn');
+          b.append(icon);
+          const one = { show: () => {
+            const t = String(label() || '');
+            if (b.title !== t) { b.title = t; b.setAttribute('aria-label', t); }
+            if (active) { const on = !!active(); b.classList.toggle('am-on', on); b.setAttribute('aria-pressed', String(on)); }
+          } };
+          b.addEventListener('click', e => { e.stopPropagation(); press(); if (!run.dead) one.show(); kickState(); });
+          one.show();
+          right.insertBefore(b, volWrap);
+          apiButtons.add(one);
+          // sideFallback: a side bar that had no room for it may fit again (bar-position.js)
+          return apiKeep(run, () => { apiButtons.delete(one); b.remove(); sideFallback = 0; });
+        },
+      }),
+      commands: Object.freeze({
+        // in the command palette and on the Shortcuts page (where its key can be changed)
+        add(d) {
+          apiDef(d, 'commands.add()');
+          if (!API_ID.test(d.id)) apiFail(`"${d.id}" can't be a command's id: use letters, numbers, - and _`);
+          const id = (p ? p.id : 'script') + '.' + d.id;
+          if (ACTIONS.some(a => a.id === id)) apiFail(`there already is a command called "${d.id}"`);
+          if (typeof d.label !== 'string' || !d.label) apiFail('a command needs a label');
+          const a = { id, label: d.label, def: apiCombo(d.key), run: guard(run, `command "${d.id}"`, apiFn(d.run, 'run')) };
+          ACTIONS.push(a);
+          apiPanel();
+          return apiKeep(run, () => { ACTIONS.splice(ACTIONS.indexOf(a), 1); apiPanel(); });
+        },
+      }),
+    };
+    if (p) out.storage = Object.freeze({
+      // copies in and out: changing an object that was read changes nothing until it is set again
+      get: (key, def = null) => Object.hasOwn(p.saved.data, key) ? JSON.parse(JSON.stringify(p.saved.data[key])) : def,
+      set(key, v) {
+        const s = JSON.stringify(v);
+        if (s === undefined) apiFail(`storage can't keep "${key}": use texts, numbers, true / false, lists and plain objects`);
+        p.saved.data[String(key)] = JSON.parse(s);
+        return pluginSave(p);
+      },
+      remove(key) { delete p.saved.data[key]; return pluginSave(p); },
+    });
+    return out;
+  };
+
+  /* the plugins */
+  const plugins = new Map();                                 // id -> { id, name, about, color, cover, start, shipped, saved, run (null: off), error }
+  const startPlugin = p => {
+    if (p.run) return;
+    const run = p.run = newRun(p);
+    p.error = '';
+    const failed = e => {
+      if (run.dead) return;
+      apiFailed(run, 'start()', e);
+      stopPlugin(p);
+      toast(`${p.name} could not start`);
+    };
+    // start() can return a function that cleans up what r1ytm doesn't know about
+    const cleanup = f => { if (typeof f === 'function') apiKeep(run, f); };
+    try {
+      const r = p.start(Object.freeze(apiFor(run)));
+      if (r && typeof r.then === 'function') r.then(cleanup, failed); else cleanup(r);
+    } catch (e) { failed(e); }
+    apiPanel();
+  };
+  const stopPlugin = p => {
+    const run = p.run;
+    if (!run) return;
+    p.run = null;
+    endRun(run);
+    apiPanel();
+  };
+  const switchPlugin = (p, on) => {
+    p.saved.on = on;
+    delete p.saved.gone;
+    pluginSave(p);
+    if (on) startPlugin(p); else { p.error = ''; stopPlugin(p); }
+  };
+  // one that is not there any more; its settings stay
+  const dropPlugin = p => { stopPlugin(p); if (plugins.get(p.id) === p) plugins.delete(p.id); apiPanel(); };
+  // its settings and data go, and what the manager has of it; returns what undoes it
+  const deletePlugin = p => {
+    const was = p.saved;
+    stopPlugin(p);
+    p.error = '';
+    p.saved = { on: null, set: {}, data: {}, ...(p.shipped ? { gone: true } : {}) };
+    if (p.shipped) pluginSave(p);
+    else {
+      try { localStorage.removeItem(PLUGIN_KEY + p.id); } catch {}
+      dropPlugin(p);
+      managerDo('delete', p.id);
+    }
+    return () => {
+      if (p.shipped ? pluginHere(p) : plugins.has(p.id)) return;      // installed again since
+      if (!p.shipped) { plugins.set(p.id, p); managerDo('restore', p.id); }
+      p.saved = was;
+      pluginSave(p);
+      if (was.on) startPlugin(p);
+    };
+  };
+  const pluginOf = id => plugins.get(id) || apiFail(`no plugin called "${id}"`);
+  // the cover on the shelf: rows of the same length, one letter per pixel
+  const COVER_COLORS = { '#': '#f5f4ef', A: 'var(--plug)', a: 'color-mix(in srgb, var(--plug) 60%, black)', l: '#8b939c', d: '#5b636b' };
+  const readCover = c => {
+    if (c === undefined) return null;
+    if (!Array.isArray(c) || !c.length || c.length > 32 || c.some(r => typeof r !== 'string' || !/^[#Aald.]{1,32}$/.test(r) || r.length !== c[0].length)) {
+      apiFail('cover must be up to 32 rows of the same length (up to 32), made of # A a l d and .');
+    }
+    return [...c];
+  };
+  // adding an id again replaces that plugin (a new version pasted in the console, for example)
+  const addPlugin = (d, shipped) => {
+    apiDef(d, 'plugins.add()');
+    if (!API_ID.test(d.id) || d.id === 'script') apiFail(`"${d.id}" can't be a plugin's id: use letters, numbers, - and _`);
+    if (featOf(d.id)) apiFail(`"${d.id}" is one of r1ytm's own plugins: use another id`);
+    if (d.color !== undefined && !/^#[0-9a-f]{6}$/i.test(d.color)) apiFail("color must be '#rrggbb'");
+    if (shipped && plugins.has(d.id)) return () => {};       // a script already added its own version of it
+    const p = { id: d.id, name: String(d.name || d.id), about: String(d.about || ''), color: d.color || '#fa586a', cover: readCover(d.cover),
+      start: apiFn(d.start, 'start'), shipped, saved: null, run: null, error: '' };
+    p.saved = pluginSavedFor(p);
+    const old = plugins.get(p.id);
+    if (old) stopPlugin(old);
+    plugins.set(p.id, p);
+    if (p.saved.on && !pluginSafe) startPlugin(p);
+    apiPanel();
+    return () => { if (plugins.get(p.id) !== p) return; stopPlugin(p); plugins.delete(p.id); apiPanel(); };
+  };
+  const shippedPlugins = Object.freeze({ plugins: Object.freeze({ add: d => addPlugin(d, true) }) });      // the r1ytm that plugins/*.js see
+  const apiPlugins = Object.freeze({
+    add: d => addPlugin(d, false),
+    list: () => plugItems().map(({ id, name, here, on, error }) => ({ id, name, installed: here, on, error })),
+    // installs it too
+    turnOn(id) { if (featOf(id)) { featTurn(featOf(id), true); apiPanel(); } else switchPlugin(pluginOf(id), true); },
+    turnOff(id) {
+      const f = featOf(id);
+      if (!f) { if (pluginHere(pluginOf(id))) switchPlugin(pluginOf(id), false); return; }
+      if (!f.gone) { featTurn(f, false); apiPanel(); }
+    },
+    // forgets its settings and data, and starts it again if it was on
+    reset(id) {
+      const f = featOf(id);
+      if (f) { if (!f.gone) featDefaults(f, f.key ? settings[f.key] : 0); apiPanel(); return; }
+      const p = pluginOf(id), on = !!p.run;
+      if (!pluginHere(p)) return;
+      stopPlugin(p);
+      p.saved = { on: p.saved.on, set: {}, data: {} };
+      pluginSave(p);
+      if (on) startPlugin(p);
+    },
+  });
+
+  /* backup.js: what is kept for every plugin ever used here, also ones whose script is not installed now */
+  const pluginKeys = () => { try { return Object.keys(localStorage).filter(k => k.startsWith(PLUGIN_KEY)); } catch { return []; } };
+  const pluginsSaved = () => Object.fromEntries(pluginKeys().map(k => k.slice(PLUGIN_KEY.length)).filter(id => API_ID.test(id)).map(id => [id, pluginLoad(id)]));
+  // null: a file from before plugins, which leaves them as they are
+  const pluginsRead = d => {
+    if (!d || typeof d !== 'object') return null;
+    const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    return Object.fromEntries(Object.entries(d).filter(([id, v]) => API_ID.test(id) && v && typeof v === 'object')
+      .map(([id, v]) => [id, { on: typeof v.on === 'boolean' ? v.on : null, set: obj(v.set), data: obj(v.data), ...(v.gone === true ? { gone: true } : {}) }]));
+  };
+  const pluginsImport = saved => {
+    if (!saved) { featGuard(); return; }
+    for (const k of pluginKeys()) { try { localStorage.removeItem(k); } catch {} }
+    for (const [id, v] of Object.entries(saved)) store.set(PLUGIN_KEY + id, JSON.stringify(v));
+    featLoad();
+    featGuard();
+    for (const p of plugins.values()) {
+      stopPlugin(p);
+      p.saved = pluginSavedFor(p);
+      if (p.saved.on && !pluginSafe) startPlugin(p);
+    }
+  };
+
+  const api = Object.freeze({
+    ...apiFor(looseRun),
+    plugins: apiPlugins,
+    debug: Object.freeze({ hooks: () => window.amDebug(), perf: s => window.amPerf(s), time: () => window.amTimeProbe(), off: () => window.amOff() }),
+    help() {
+      console.log(`r1ytm ${VERSION_NAME}
+  r1ytm.player.song                        the song playing now
+  r1ytm.player.next()                      also play, pause, toggle, previous, seek(seconds), like
+  r1ytm.player.volume = 40                 also muted, speed
+  r1ytm.on('song', s => console.log(s))    also play, pause, time
+  r1ytm.settings.set('barPos', 'Left')     also get, reset, list
+  r1ytm.run('lyrics')                      r1ytm.actions() lists every action
+  r1ytm.menu.add({ label, run })           also bar.addButton, commands.add, css, toast
+  r1ytm.plugins.add({ id, name, start })   a plugin: can be turned off, has settings and storage
+Guide: https://r1ftzy.github.io/projects/r1ytm/api`);
+    },
+  });
+  Object.defineProperty(window, 'r1ytm', { value: api, configurable: true, enumerable: true });
+  const apiOff = () => {                                     // amOff()
+    clearTimeout(plugLinkT);
+    document.removeEventListener('r1ytm-manager', onManager);
+    for (const p of plugins.values()) stopPlugin(p);
+    endRun(looseRun);
+    plugStyle.remove();
+    delete window.r1ytm;
+  };
+  dispatchEvent(new Event('r1ytm:ready'));                   // for scripts that started before r1ytm
+  return shippedPlugins;
+})();
+
+/* ---------- plugins/ab-loop.js ---------- */
+(() => {
+r1ytm.plugins.add({
+  id: 'ab-loop',
+  name: 'A-B loop',
+  about: 'Repeat part of a song',
+  color: '#61dafb',
+  cover: [
+    '........................',
+    '...............A........',
+    '...............AA.......',
+    '...............AAA......',
+    '....AAAAAAAAAAAAAAA.....',
+    '....AAAAAAAAAAAAAAA.....',
+    '....AA.........AAA......',
+    '....AA.........AA.......',
+    '....AA.........A........',
+    '....AA..##...###........',
+    '....AA.#..#..#..#.......',
+    '....AA.####..###........',
+    '.......#..#..#..#.AA....',
+    '.......#..#..###..AA....',
+    '..................AA....',
+    '........A.........AA....',
+    '.......AA.........AA....',
+    '......AAA.........AA....',
+    '.....AAAAAAAAAAAAAAA....',
+    '.....AAAAAAAAAAAAAAA....',
+    '......AAA...............',
+    '.......AA...............',
+    '........A...............',
+    '........................',
+  ],
+  start(r1) {
+    let a = null, b = null;
+    const clear = () => { a = b = null; };
+
+    function press() {
+      const now = r1.player.time;
+      if (a === null) a = now;
+      else if (b === null && now > a) b = now;
+      else clear();
+    }
+
+    const label = () => (a === null ? 'Loop: mark the start' : b === null ? 'Loop: mark the end' : 'Loop: clear');
+    r1.bar.addButton({ icon: 'repeat', label, active: () => a !== null, run: press });
+    r1.commands.add({ id: 'mark', label: 'A-B loop: next step', key: 'Alt+Shift+R', run: press });
+
+    r1.on('time', ({ time }) => {
+      if (b !== null && time >= b) r1.player.seek(a);
+    });
+    r1.on('song', clear);
+  },
+});
+})();
+
+/* ---------- plugins/trash-bin.js ---------- */
+(() => {
+r1ytm.plugins.add({
+  id: 'trash-bin',
+  name: 'Trash bin',
+  about: 'Never play a song again',
+  color: '#e84a5f',
+  cover: [
+    '........................',
+    '........................',
+    '..........#######.......',
+    '..........#######.......',
+    '..........#.....#.......',
+    '..........#.....#.......',
+    '........###...###.......',
+    '........###...###.......',
+    '........................',
+    '........................',
+    '..........AAAA..........',
+    '....AAAAAAAAAAAAAAAA....',
+    '....AAAAAAAAAAAAAAAA....',
+    '....aaaaaaaaaaaaaaaa....',
+    '.....lldlldlldlldll.....',
+    '.....lldlldlldlldll.....',
+    '.....lldlldlldlldll.....',
+    '.....lldlldlldlldll.....',
+    '.....lldlldlldlldll.....',
+    '.....lldlldlldlldll.....',
+    '.....lldlldlldlldll.....',
+    '.....lldlldlldlldll.....',
+    '......dddddddddddd......',
+    '........................',
+  ],
+  start(r1) {
+    const songs = () => r1.storage.get('songs', {});
+    const binned = id => id in songs();
+
+    function put(item, inBin) {
+      const all = songs();
+      if (inBin) all[item.id] = item.title;
+      else delete all[item.id];
+      r1.storage.set('songs', all);
+    }
+
+    r1.menu.add({
+      label: item => (binned(item.id) ? 'Take out of the trash bin' : 'Never play this song'),
+      run(item) {
+        const inBin = !binned(item.id);
+        put(item, inBin);
+        r1.toast(inBin ? 'Never playing this again' : 'Out of the trash bin',
+          { label: 'Undo', run: () => put(item, !inBin) });
+        if (inBin && item.playing) r1.player.next();
+      },
+    });
+
+    r1.commands.add({
+      id: 'empty',
+      label: 'Trash bin: empty it',
+      run() {
+        const before = songs();
+        r1.storage.set('songs', {});
+        r1.toast('Trash bin emptied', { label: 'Undo', run: () => r1.storage.set('songs', before) });
+      },
+    });
+
+    r1.on('song', song => {
+      if (binned(song.id)) r1.player.next();
+    });
+  },
+});
+})();
 })();

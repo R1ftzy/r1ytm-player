@@ -51,6 +51,7 @@
         keys: Object.assign({}, keys),
         presets: JSON.parse(JSON.stringify(userPresets)),
         aiMarks: Object.assign({}, aiMarks),
+        plugins: pluginsSaved(),                              // on / off, settings and data of each plugin, not its code
         files,
       };
       const name = 'r1ytm-settings-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -106,6 +107,8 @@
         const v = d.keys[a.id];
         if (typeof v === 'string' && /^((Ctrl|Alt|Shift|Meta)\+)*[A-Za-z0-9]*$/.test(v)) ks[a.id] = v;
       }
+      // plugins' commands ("plugin.command"): the plugin may not be here yet
+      for (const [k, v] of Object.entries(d.keys)) if (/^[\w-]{1,40}\.[\w-]{1,40}$/.test(k) && typeof v === 'string' && /^((Ctrl|Alt|Shift|Meta)\+)*[A-Za-z0-9]*$/.test(v)) ks[k] = v;
     }
     // your own presets: id, name, and the glass / look values (checked when one is applied, like any setting)
     const presets = [];
@@ -132,7 +135,7 @@
     // your AI marks: channel id -> 1 (AI) or 0 (not AI)
     const am = {};
     if (d.aiMarks && typeof d.aiMarks === 'object') for (const [k, v] of Object.entries(d.aiMarks)) if (/^UC[\w-]{22}$/.test(k) && (v === 0 || v === 1)) am[k] = v;
-    return { settings: s, layout, look: lk, zenMinutes: Number.isFinite(zm) ? zm : null, keys: ks, presets, files, aiMarks: am };
+    return { settings: s, layout, look: lk, zenMinutes: Number.isFinite(zm) ? zm : null, keys: ks, presets, files, aiMarks: am, plugins: pluginsRead(d.plugins) };
   };
 
   const importSettings = note => ui.file('.json,application/json', async f => {
@@ -165,6 +168,7 @@
       userPresets.splice(0, userPresets.length, ...b.presets);
       aiMarks = b.aiMarks; saveAiMarks(); aiNowKey = ''; aiScanAll();
       savePresets();
+      pluginsImport(b.plugins);
       // the panel built again with the new values; the note says it worked
       if (setEl) { backupMsg = 'Imported ' + f.name; rebuildSettings(); }
       else say('Imported ' + f.name);

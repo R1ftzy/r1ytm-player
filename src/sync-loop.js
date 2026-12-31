@@ -172,6 +172,8 @@
     perfPart('syncSpeed', syncSpeed);                                          // also in zen: the speed stays what it is set to
     perfPart('syncSound', syncSound);                                        // equalizer / spatial (audio.js)
     perfPart('syncAi', syncAi);                                              // AI songs (ai.js)
+    mobileCheck();                                                           // "Not made for mobile" (mobile.js)
+    perfPart('syncApi', syncApi);                                            // scripts' listeners (api.js)
     perfPart('checkPrompts', checkPrompts);                                       // also in zen ("Listen on this device?")
     if (zenEl) return;                                    // zen covers everything: nothing here is visible, save the work
     if (document.hidden) return;                          // a background tab: nothing shows; a full tick on return (below)
@@ -237,6 +239,7 @@
   // amOff(): undo everything this script did to the page, so you can check whether a problem is ours or YTM's
   window.amOff = () => {
     tourOff();
+    apiOff();
     clearInterval(timer);
     loopOff = true;
     cancelAnimationFrame(kickRaf);
@@ -290,6 +293,7 @@
     vinylOff();
     circleOff();
     changelogOff();
+    mobileOff();
     bgLayer.remove();
     restoreCleared();
     if (bgUrl) URL.revokeObjectURL(bgUrl);

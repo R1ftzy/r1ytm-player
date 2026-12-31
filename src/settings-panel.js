@@ -132,23 +132,22 @@
     { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0 },
     // share.js: the format "Copy link" uses (the others are one click further in the menu)
     { group: 'Misc', sub: 'Sharing', key: 'copyFormat', type: 'choice', label: 'Copy link as',
-      options: [['YouTube', 0], ['YT Music', 1], ['Short', 2], ['Koutube', 3], ['Markdown', 4]], min: 0, max: 4, def: 0,
-      note: () => 'YouTube plays in Discord. Koutube: richer preview, third-party' },
+      options: [['YouTube', 0], ['YT Music', 1], ['Short', 2], ['Koutube', 3], ['Markdown', 4]], min: 0, max: 4, def: 0 },
     // prompts.js: press "Switch" on YTM's false "Listen on this device?" prompt
     { group: 'Sound', sub: 'YouTube Music prompts', key: 'autoSwitch', type: 'toggle', label: 'Switch to this device automatically',
       min: 0, max: 1, def: 0, change: () => syncPromptWatch(),
-      note: () => 'Answers “Listen on this device?” with Switch. If someone else really uses your account, this stops their music' },
+      note: () => 'Stops the music of anyone else using your account' },
     // backup.js: one file with every setting, to move them to another browser or device
     { group: 'Misc', sub: 'Backup', key: 'backupExport', type: 'action', label: 'Export settings', button: 'Export',
       min: 0, max: 0, def: 0, run: (b, note) => exportSettings(note) },
     { group: 'Misc', sub: 'Backup', key: 'backupImport', type: 'action', label: 'Import settings', button: 'Import',
       min: 0, max: 0, def: 0, run: (b, note) => importSettings(note),
-      note: () => { const m = backupMsg; backupMsg = ''; return m || 'Replaces every setting with the ones in the file'; } },
-    // vinyl.js
+      note: () => { const m = backupMsg; backupMsg = ''; return m || 'Replaces your settings'; } },
     // backup.js: every trace of r1ytm on this browser, then a reload
     { group: 'Misc', sub: 'Your data', key: 'wipeAll', type: 'action', label: 'Remove all r1ytm data', button: 'Remove',
       min: 0, max: 0, def: 0, run: (b, note) => wipeAll(b, note),
-      note: () => 'Every setting, preset, font, background, shortcut and AI mark on this browser. The page reloads' },
+      note: () => 'Presets, fonts and plugin data too. Reloads the page' },
+    // vinyl.js
     { group: 'Misc', sub: 'Experimental', key: 'vinyl', type: 'toggle', label: 'Vinyl', min: 0, max: 1, def: 0 },
     { group: 'Misc', sub: 'Experimental', key: 'vinylSpin', type: 'choice', label: 'Spin',
       options: [['Still', 0], ['Slow', 1], ['Medium', 2], ['33⅓ rpm', 3]], min: 0, max: 3, def: 1, dep: 'vinyl',
@@ -191,8 +190,8 @@
   ];
   // A row's group is its category (a page in the Modern layout); sub splits a category into cards with a small
   // heading. Rows are gathered by group and sub wherever they are in the list, so order only matters inside a card.
-  const LATE_GROUPS = ['Zen', 'Misc'];
-  const OWN_GROUPS = ['Sound', 'Visualiser'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
+  const LATE_GROUPS = ['Zen', 'Misc'];               // these groups go at the end of the panel, after the look groups
+  const OWN_GROUPS = ['Sound', 'Visualiser'];        // pages built by their own files; their rows from here go inside them
   // Better Lyrics (a separate extension) adds its stylesheet links and an empty overlay div to the page on load,
   // whether or not lyrics are shown. Its own scripts are in an isolated world, so the page is all we can see.
   const hasBetterLyrics = () => !!document.querySelector('link[id^="blyrics-style-"], #blyrics-ad-overlay, #blyrics-wrapper');
@@ -373,6 +372,7 @@
 
   let setEl = null;
   let setCat = '';                     // Modern layout: the category shown (kept between openings)
+  let setPages = null;                 // of the open panel: { again(), from(n), hold(n, at) }, see openSettings
   // the panel built again in place (after the layout setting changes), without the open animation
   const rebuildSettings = () => {
     if (!setEl) return;
@@ -388,25 +388,8 @@
     s.classList.add('am-set-out');
     setTimeout(() => s.remove(), dur(180));
   };
-  const openSettings = quiet => {
-    if (setEl) return;
-    closeMenu();
-    const back = el('div', 'am-set-back' + (quiet === true ? ' am-set-quiet' : ''), document.body);
-    const p = el('div', 'am-set', back);
-    p.setAttribute('role', 'dialog');
-    p.setAttribute('aria-label', 'r1ytm settings');
-
-    const head = el('div', 'am-set-head', p);
-    const lg = el('div', 'am-set-logo', head);
-    lg.append(ytLogo());
-    const ht = el('div', 'am-set-htext', head);
-    el('div', 'am-set-title', ht).textContent = 'r1ytm';
-    tourHint(head);                                    // tour.js: "finish the tour", until it is done
-    const x = el('button', 'am-set-x', head);
-    x.title = 'Close';
-    x.append(svg(P_CLOSE));
-    x.addEventListener('click', closeSettings);
-
+  // rows of SETTINGS, put in p: for the panel (buildPages) and for a plugin's page (plugin-page.js)
+  const settingRows = p => {
     const ranges = [], deps = [];
     // a row whose dep is off (or not available) is dimmed
     // dep: a setting's key (dimmed while it is off), or a function (dimmed while it gives false)
@@ -571,7 +554,7 @@
     const addGroups = (list, noHead) => {
       const groups = new Map();                 // group -> sub -> rows, in order of first appearance
       for (const s of list) {
-        if (!s.group) continue;
+        if (!s.group || !settingShown(s)) continue;
         if (!groups.has(s.group)) groups.set(s.group, new Map());
         const subs = groups.get(s.group), k = s.sub || '';
         if (!subs.has(k)) subs.set(k, []);
@@ -587,9 +570,18 @@
         }
       }
     };
+    // the values again, after they were changed from somewhere else
+    const refresh = () => { ranges.forEach(f => f()); showDeps(); };
+    return { addRow, addGroups, refresh, get sizeCard() { return sizeCard; } };
+  };
+  // every page of the settings, put in p one after the other: a heading (.am-set-group) and its cards. A plugin's settings
+  // are where they belong and only there while it is installed (features.js: settingShown); one a script or plugins/ added
+  // has a page of its own. keepPlugins: only the heading of the Plugins page, which is not built again (openSettings)
+  const buildPages = (p, keepPlugins) => {
+    const kit = settingRows(p), { addGroups } = kit;
     addGroups(SETTINGS.filter(s => !LATE_GROUPS.includes(s.group) && !OWN_GROUPS.includes(s.group)));
     // bar layout (full / compact / classic), in the size card
-    const lay = el('div', 'am-set-row am-set-inline', sizeCard);
+    const lay = el('div', 'am-set-row am-set-inline', kit.sizeCard);
     el('span', 'am-set-label', lay).textContent = 'Bar layout';
     const seg = el('div', 'am-set-seg', lay);
     const segBtns = [['Full', 'full'], ['Compact', 'compact'], ['Classic', 'classic']].map(([t, mode]) => {
@@ -602,13 +594,34 @@
     showSeg();
     buildSoundSettings(p);                         // Sound: equalizer, spatial (audio.js)
     addGroups(SETTINGS.filter(s => s.group === 'Sound'), true);    // then speed and the prompts
-    buildAiSettings(p);                            // AI songs (ai.js)
+    if (featHere('ai-songs')) buildAiSettings(p);  // AI songs (ai.js)
     buildThemeSettings(p);                         // Look: presets, art, animations (themes.js)
-    const lookRefresh = buildLookSettings(p);      // Font + Background groups
+    buildLookSettings(p);                          // Font + Background groups
     addGroups(SETTINGS.filter(s => s.group === 'Visualiser'));      // its own section
-    const keysRefresh = buildKeySettings(p);       // Shortcuts (keys.js)
+    buildAddedSettings(p);                         // the plugins that were added (plugin-page.js)
+    if (keepPlugins) el('div', 'am-set-group', p).textContent = 'Plugins'; else buildPluginSettings(p);
+    buildKeySettings(p);                           // Shortcuts (keys.js)
     addGroups(SETTINGS.filter(s => LATE_GROUPS.includes(s.group)));
-    showDeps();
+    kit.refresh();
+  };
+  const openSettings = quiet => {
+    if (setEl) return;
+    closeMenu();
+    const back = el('div', 'am-set-back' + (quiet === true ? ' am-set-quiet' : ''), document.body);
+    const p = el('div', 'am-set', back);
+    p.setAttribute('role', 'dialog');
+    p.setAttribute('aria-label', 'r1ytm settings');
+
+    const head = el('div', 'am-set-head', p);
+    const lg = el('div', 'am-set-logo', head);
+    lg.append(ytLogo());
+    const ht = el('div', 'am-set-htext', head);
+    el('div', 'am-set-title', ht).textContent = 'r1ytm';
+    tourHint(head);                                    // tour.js: "finish the tour", until it is done
+    const x = el('button', 'am-set-x', head);
+    x.title = 'Close';
+    x.append(svg(P_CLOSE));
+    x.addEventListener('click', closeSettings);
 
     const foot = el('div', 'am-set-foot', p);
     const reset = el('button', 'am-set-btn', foot);
@@ -621,8 +634,7 @@
       applyMode('full');
       placeBar();
       hideBase();
-      ranges.forEach(f => f());
-      showSeg();
+      featGuard();                                 // a deleted plugin stays deleted (features.js)
       // font / background back to default; the saved font file, image and gradient stay and can be picked again
       Object.assign(look, { font: 'default', fontScope: 'all', bg: 'default', bgDim: 25, bgBlur: 0, bgPlayer: 1, dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 });
       applyBanner();
@@ -630,11 +642,9 @@
       saveLook();
       applyFont();
       applyBg();
-      lookRefresh();
       resetKeys();
-      keysRefresh();
       applySound();
-      rebuildSettings();                           // Sound and Look pages show the defaults too
+      rebuildSettings();                           // every page shows the defaults
     });
     // the panel's own layout, between Reset and Done
     const fl = el('div', 'am-set-footlay', foot);
@@ -657,44 +667,106 @@
     done.textContent = 'Done';
     done.addEventListener('click', closeSettings);
 
-    // Modern layout: the same groups, each moved into its own page; a sidebar picks the page. A group is its heading
-    // (.am-set-group) and everything after it up to the next heading.
-    if (settings.setLayout) {
-      p.classList.add('am-set-modern');
-      const nav = el('div', 'am-set-nav'), pane = el('div', 'am-set-pane');
-      nav.setAttribute('role', 'tablist');
-      const secs = [];
-      let sec = null;
-      for (const n of [...p.children]) {
-        if (n === head || n === foot) continue;
-        if (n.classList.contains('am-set-group')) { sec = el('div', 'am-set-section', pane); secs.push([n.textContent, sec]); }
-        if (sec) sec.append(n);
+    // each group (its heading and everything up to the next one) is a section. Modern layout: a sidebar picks the one
+    // that shows; Legacy: one long list
+    const modern = !!settings.setLayout;
+    const nav = modern && el('div', 'am-set-nav'), pane = modern ? el('div', 'am-set-pane') : el('div', 'am-set-list');
+    head.after(...(modern ? [nav, pane] : [pane]));
+    const scroller = modern ? pane : p;
+    const readPages = keepPlugins => {
+      const box = el('div', null, p), out = [];
+      buildPages(box, keepPlugins);
+      box.remove();
+      for (const n of [...box.children]) {
+        if (n.classList.contains('am-set-group')) { out.push(el('div', 'am-set-section')); out[out.length - 1].dataset.page = n.dataset.page || n.textContent; }
+        out[out.length - 1].append(n);
       }
-      head.after(nav, pane);
-      const navBtns = secs.map(([t]) => {
-        const b = el('button', 'am-set-navbtn', nav);
-        b.textContent = t;
-        b.setAttribute('role', 'tab');
-        b.addEventListener('click', () => showCat(t));
-        return [b, t];
-      });
-      const showCat = name => {
-        setCat = name;
-        secs.forEach(([t, s]) => { s.hidden = t !== name; });
-        navBtns.forEach(([b, t]) => { b.classList.toggle('am-on', t === name); b.setAttribute('aria-selected', String(t === name)); });
-        pane.scrollTop = 0;
+      return out;
+    };
+    const pages = () => [...pane.children], pageOf = name => pages().find(s => s.dataset.page === name);
+    const showCat = name => {
+      if (setCat === 'Plugins' && name !== setCat) setPages.again();      // a plugin's page has the same options: show what changed
+      setCat = name;
+      pages().forEach(s => { s.hidden = s.dataset.page !== name; });
+      for (const b of nav.children) {
+        const on = b.dataset.page === name;
+        b.classList.toggle('am-on', on);
+        b.setAttribute('aria-selected', String(on));
+      }
+      pane.scrollTop = 0;
+      if (name === 'Plugins') plugSync();
+    };
+    // one button per page. first: the panel opens; else a new one grows out of the list and one that went shrinks into it
+    const showNav = first => {
+      const had = new Map([...nav.children].filter(b => !b.disabled).map(b => [b.dataset.page, b]));
+      const side = getComputedStyle(nav).flexDirection === 'column' ? 'height' : 'width', pad = side === 'height' ? 'paddingBlock' : 'paddingInline';
+      const grow = (b, time, more) => {
+        const css = getComputedStyle(b), full = { [side]: css[side], [pad]: css[pad], opacity: 1 }, none = { [side]: '0px', [pad]: '0px', opacity: 0 };
+        return b.animate(more ? [none, full] : [full, none], { duration: dur(time), easing: PLUG_SOFT }).finished.catch(() => {});
       };
-      if (secs.length) showCat(secs.some(([t]) => t === setCat) ? setCat : secs[0][0]);
+      let last = null;
+      for (const s of pages()) {
+        const name = s.dataset.page;
+        let b = had.get(name);
+        had.delete(name);
+        if (!b) {
+          b = el('button', 'am-set-navbtn');
+          b.dataset.page = name;
+          b.textContent = s.firstElementChild.textContent;
+          b.setAttribute('role', 'tab');
+          b.addEventListener('click', () => { if (name === 'Plugins' && setCat === name) plugHome(); showCat(name); });    // again: back to all plugins
+          if (last) last.after(b); else nav.prepend(b);
+          if (!first && !reduceMotion.matches) grow(b, 380, true);
+        }
+        last = b;
+      }
+      for (const b of had.values()) {
+        b.disabled = true;
+        if (reduceMotion.matches) b.remove(); else grow(b, 260, false).then(() => b.remove());
+      }
+    };
+    pane.append(...readPages());
+    if (modern) {
+      p.classList.add('am-set-modern');
+      nav.setAttribute('role', 'tablist');
+      showNav(true);
+      showCat((pageOf(setCat) || pages()[0]).dataset.page);
     }
+    // how far below the top of the page something is, and to scroll it there. The Legacy layout is one long list, and cards
+    // out of view only get their real height once they are near: it is held there for a few frames, until all of it stays
+    const from = n => n.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    const hold = (n, at) => {
+      let frames = modern ? 1 : 12;
+      const aim = () => {
+        if (!n.isConnected) return;
+        scroller.scrollTop += from(n) - at;
+        if (--frames) requestAnimationFrame(aim);
+      };
+      aim();
+    };
+    setPages = {
+      from, hold,
+      // a plugin came, went or changed: the other pages are built again, around the Plugins page and its motion
+      again() {
+        const keep = pageOf('Plugins'), at = from(keep), now = readPages(true), i = now.findIndex(s => s.dataset.page === 'Plugins');
+        for (const s of pages()) if (s !== keep) s.remove();
+        keep.before(...now.slice(0, i));
+        keep.after(...now.slice(i + 1));
+        if (modern) { for (const s of now) s.hidden = true; showNav(); }
+        else hold(keep, at);
+      },
+    };
 
     // close on a click on the dimmed backdrop or Escape; keys stay inside (no YTM hotkeys while adjusting)
     back.addEventListener('click', e => { if (e.target === back) closeSettings(); });
     back.addEventListener('keydown', e => {
       e.stopPropagation();
-      if (e.key === 'Escape') closeSettings();
+      if (e.key === 'Escape' && !(modern && setCat === 'Plugins' && plugHome())) closeSettings();     // a plugin's page: back to all of them first
     });
     // a change shows the bar for a moment (auto-hide, autohide.js), so its effect can be seen
     for (const t of ['input', 'click']) p.addEventListener(t, () => revealBar(settings.autoHideDelay * 1000), true);
+    // Legacy: a plugin's options are in the same list twice, one shows what was changed in the other
+    if (!modern) for (const t of ['click', 'change']) p.addEventListener(t, e => { if (pageOf('Plugins').contains(e.target)) setPages.again(); else plugSync(); });
     setEl = back;
     done.focus({ preventScroll: true });
   };
@@ -705,6 +777,8 @@
   // (the expanded one and the collapsed / mini one, which can sit off-screen while "visible"), so every primary
   // section gets its own entry, each styled after its own neighbours.
   // more entries (e.g. Zen) are added to GUIDE by later files; they show in this order, after YTM's own entries
+  // when(): not shown while it gives false (Zen, when it is off or deleted)
+  const guideNow = () => GUIDE.filter(g => !g.when || g.when());
   const GUIDE = [{ label: 'r1ytm', tip: 'r1ytm settings', icon: P_TUNE, open: () => openSettings() }];
   const makeGuideEntry = spec => {
     const g = el('div', 'am-guide');
@@ -721,7 +795,7 @@
     g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spec.open(); } });
     return { g, item, icon, col, ttl };
   };
-  const guideEntries = new Map();      // a guide section's #items -> our entries in it (one per GUIDE item)
+  const guideEntries = new Map();      // a guide section's #items -> our entries in it (one per item of guideNow())
 
   const copyCss = (from, to, props) => {
     if (!from) return;
@@ -740,7 +814,12 @@
         items.querySelector('ytmusic-guide-entry-renderer');
       if (!ref) continue;
       let list = guideEntries.get(items);
-      if (!list) { list = GUIDE.map(makeGuideEntry); guideEntries.set(items, list); }
+      const specs = guideNow();
+      if (!list || list.length !== specs.length) {
+        if (list) list.forEach(e => e.g.remove());
+        list = specs.map(makeGuideEntry);
+        guideEntries.set(items, list);
+      }
       // keep ours last, in GUIDE order
       const tail = [...items.children].slice(-list.length);
       if (list.some((e, i) => tail[i] !== e.g)) items.append(...list.map(e => e.g));
@@ -883,6 +962,9 @@
       color: rgb(255 255 255 / .7); transition: background .15s, color .15s; }
     .am-set-segbtn:hover { color: #fff; }
     .am-set-segbtn.am-on { background: rgb(255 255 255 / .16); color: #fff; }
+    /* a row with many choices (the visualiser's Color): where it is too narrow they go under the label */
+    .am-set-inline:has(> .am-set-seg > :nth-child(6)) { flex-wrap: wrap; row-gap: 8px; }
+    .am-set-inline > .am-set-seg:has(> :nth-child(6)) { flex: 0 1 auto; flex-wrap: wrap; box-sizing: border-box; max-width: 100%; }
     .am-set-segbtn:focus-visible { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .4); }
 
     .am-set-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; }
@@ -901,7 +983,7 @@
     .am-set-nav { display: flex; flex-direction: column; gap: 2px; padding: 10px; overflow-y: auto; scrollbar-width: none;
       border-right: 1px solid rgb(255 255 255 / .08); }
     .am-set-navbtn { all: unset; box-sizing: border-box; cursor: pointer; padding: 9px 12px; border-radius: 10px; font-size: 13.5px;
-      color: rgb(255 255 255 / .65); white-space: nowrap; transition: background .15s, color .15s; }
+      color: rgb(255 255 255 / .65); white-space: nowrap; overflow: hidden; flex: none; transition: background .15s, color .15s; }
     .am-set-navbtn:hover { color: #fff; background: rgb(255 255 255 / .06); }
     .am-set-navbtn.am-on { color: #fff; background: rgb(255 255 255 / .13); font-weight: 600; }
     .am-set-navbtn:focus-visible { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .4); }

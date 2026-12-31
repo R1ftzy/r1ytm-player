@@ -1,5 +1,5 @@
   /* ---------- AI songs: mark, skip or hide songs by artists that publish AI-generated music ---------- */
-  // Settings page "AI songs". A song is AI when its artist (a YouTube channel id, UC...) is:
+  // Settings page "AI songs", a plugin (features.js). A song is AI when its artist (a YouTube channel id, UC...) is:
   //   1. marked by you ("Mark artist as AI" / "Not AI" in the 3-dot menus; "Not AI" always wins), else
   //   2. on a list you turned on. Lists are downloaded and matched in the browser: nothing about what you play leaves it.
   //      - "AI music artists" (Flow-Tube's aimusic list: Soul Over AI, CC BY 4.0, and Spotify AI Blocker, MIT), on by default
@@ -74,7 +74,7 @@
           aiInfo[l.id] = Object.assign({}, aiInfo[l.id], { error: (e && e.message) || String(e) });
         }
       }
-    } finally { aiLoading = false; aiScanAll(); if (aiPanelRefresh) aiPanelRefresh(); }
+    } finally { aiLoading = false; aiScanAll(); aiPanels.forEach(f => f()); }
   };
 
   /* channel ids of a song row, a queue item or the song playing now */
@@ -210,16 +210,18 @@
     return out;
   };
 
-  /* the settings page "AI songs" (built by openSettings) */
-  let aiPanelRefresh = null;
-  const buildAiSettings = p => {
-    el('div', 'am-set-group', p).textContent = 'AI songs';
-    el('div', 'am-set-subhead', p).textContent = 'Filter';
+  /* the settings page "AI songs" (built by openSettings), and the same on the plugin's own page (own: it has the name) */
+  const aiPanels = new Set();                    // shows the lists' state in each place that is open
+  const buildAiSettings = (p, own) => {
+    if (!own) {
+      el('div', 'am-set-group', p).textContent = 'AI songs';
+      el('div', 'am-set-subhead', p).textContent = 'Filter';
+    }
     const card = el('div', 'am-set-card', p);
     const row = el('div', 'am-set-row', card);
     el('div', 'am-set-label', row).textContent = 'AI-generated songs';
     ui.seg(row, [['Off', 0], ['Mark', 1], ['Skip', 2], ['Hide', 3]], () => settings.aiMode,
-      v => { settings.aiMode = v; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists(); }, 'am-set-wide');
+      v => { if (!v) featKeep(featOf('ai-songs')); settings.aiMode = v; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists(); }, 'am-set-wide');
 
     el('div', 'am-set-subhead', p).textContent = 'Lists';
     const lc = el('div', 'am-set-card', p);
@@ -232,7 +234,9 @@
     const act = el('div', 'am-set-row am-set-inline', lc);
     const mine = el('div', 'am-set-note', act);
     ui.button(act, 'Update now', () => aiLoadLists(true));
-    aiPanelRefresh = () => {
+    let shown = false;
+    const refresh = () => {
+      if (lc.isConnected) shown = true; else if (shown) { aiPanels.delete(refresh); return; }      // that page is gone
       for (const [l, n] of infos) {
         const i = aiInfo[l.id];
         n.textContent = (i && i.count ? i.count.toLocaleString() + ' channels, updated ' + new Date(i.at).toLocaleDateString() : settings[l.key] ? 'Not downloaded yet (' + l.size + ')' : l.size + ' download') +
@@ -241,11 +245,27 @@
       const v = Object.values(aiMarks);
       mine.textContent = 'Your marks: ' + v.filter(x => x === 1).length + ' AI, ' + v.filter(x => x === 0).length + ' not AI';
     };
-    aiPanelRefresh();
+    aiPanels.add(refresh);
+    refresh();
     const cr = el('div', 'am-set-note', p);
     cr.style.margin = '8px 4px 0';
     cr.textContent = 'The lists are downloaded and matched in your browser; nothing about what you play is sent. Lists by ' +
       AI_LISTS.map(l => l.credit).join('; ') + '.';
+  };
+
+  // deleted (features.js): your marks and the downloaded lists go. Returns what brings them back
+  const aiForget = () => {
+    const marks = aiMarks, sets = Object.assign({}, aiSets), info = Object.assign({}, aiInfo);
+    aiMarks = {};
+    saveAiMarks();
+    for (const l of AI_LISTS) { delete aiSets[l.id]; delete aiInfo[l.id]; idb.del('ai-list-' + l.id).catch(() => {}); }
+    return () => {
+      aiMarks = marks;
+      saveAiMarks();
+      Object.assign(aiSets, sets);
+      Object.assign(aiInfo, info);
+      for (const l of AI_LISTS) if (sets[l.id]) idb.set('ai-list-' + l.id, { version: info[l.id].version, at: info[l.id].at, ids: [...sets[l.id]] }).catch(() => {});
+    };
   };
 
   const aiStyle = el('style', null, document.head);

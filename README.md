@@ -74,9 +74,25 @@ After you update the code, click **Reload** on the extension.
 
 Tampermonkey checks that link for updates, so new versions arrive on their own. You can also read the code first: [r1ytm.user.js](r1ytm.user.js).
 
+## Use it from your own scripts
+
+r1ytm adds a `r1ytm` object to the page, for user scripts and the browser console:
+
+```js
+r1ytm.on('song', song => console.log(song.title, song.artist));
+r1ytm.player.next();
+r1ytm.settings.set('barPos', 'Left');
+```
+
+Type `r1ytm.help()` in the console for a short list, or read the [API guide](https://r1ftzy.github.io/projects/r1ytm/api).
+
+## Plugins
+
+The [plugins](https://r1ftzy.github.io/projects/r1ytm/plugins) are in its settings, under Plugins. Some come with r1ytm; the others are installed with [r1ytm Plugins](https://github.com/R1ftzy/r1ytm-plugins), the plugin manager, an extension of its own. The code of the ones that come with r1ytm is in `plugins/`, one file each. The older features on that page (visualiser, Zen, AI songs...) are in `src/`, listed in `src/features.js`. [Make one](https://r1ftzy.github.io/projects/r1ytm/make-a-plugin) and [submit it](https://github.com/R1ftzy/r1ytm-player/issues/new?template=plugin.yml).
+
 ## Editing the code
 
-The source is in `src/`, one file per part of the script. Do not edit `extension/content.js` or `r1ytm.user.js`: they are generated.
+The source is in `src/`, one file per part of the script, and `plugins/`. Do not edit `extension/content.js` or `r1ytm.user.js`: they are generated.
 
 1. Edit the files in `src/`.
 2. Run `node build.mjs` (needs Node.js, no packages). It joins the `src/` files into `extension/content.js` and `r1ytm.user.js`.

@@ -6,7 +6,6 @@
   // so fall back to the player page and finally to the whole document
   const SCOPES = [...ROOTS, 'ytmusic-player-page', ''];
   const q = sel => { for (const r of SCOPES) { const e = document.querySelector(`${r} ${sel}`.trim()); if (e) return e; } return null; };
-  const qa = sel => { for (const r of SCOPES) { const l = document.querySelectorAll(`${r} ${sel}`.trim()); if (l.length) return [...l]; } return []; };
   const CTRL = { PlayPause: '.play-pause-button', Next: '.next-button', Previous: '.previous-button', Repeat: '.repeat', Shuffle: '.shuffle' };
   // a YTM element found once and used again while it is still in the page (the lookups go through up to 5 places, and
   // the loop asks for them 4 times a second). Looked up again at least once a second anyway: after a layout change YTM

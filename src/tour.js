@@ -196,22 +196,28 @@
     // the visualiser in parts of a few rows each, side by side in the settings: each part fits on screen
     { id: 'visualiser', since: '2.0.0', ch: 'Visualiser', title: 'Visualiser',
       text: 'The music dances out of the bar. Pick a style.',
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
       try: { text: 'Turn it on', done: () => !!settings.visualiser } },
     { id: 'visualiser-color', since: '2.0.0', ch: 'Visualiser', title: 'Its colors',
       text: "White, the cover's colors, a rainbow, your own gradient or glass.",
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Color', 'Custom color', 'Gradient colors', 'Album colors'] }, also: () => [bar] },
     { id: 'visualiser-flow', since: '2.0.0', ch: 'Visualiser', title: 'Colors on the move',
       text: 'A gradient can flow along the bars or up them. Wave sends a ripple out from every jump.',
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Gradient direction', 'Flow', 'Flow speed'] }, also: () => [bar] },
     { id: 'visualiser-size', since: '2.0.0', ch: 'Visualiser', title: 'Its size',
       text: 'How many bars, how wide, how tall, how see-through.',
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Count', 'Width', 'Height', 'Opacity'] }, also: () => [bar] },
     { id: 'visualiser-feel', since: '2.0.0', ch: 'Visualiser', title: 'Its shape',
       text: 'From the middle out, soft ends, a glow.',
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['From the middle', 'Pin the ends', 'Glow'] }, also: () => [bar] },
     { id: 'visualiser-motion', since: '2.0.0', ch: 'Visualiser', title: 'How it moves',
       text: "cava's smooth motion, Monstercat hills, and peaks that fall, fade or bounce.",
+      when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Smoothing', 'Shape', 'Peaks', 'Peak gravity', 'Frame rate'] }, also: () => [bar] },
 
     { id: 'presets', basic: true, since: '1.9.5', ch: 'Look', title: 'One-click looks',
@@ -254,10 +260,12 @@
 
     { id: 'sound', since: '2.0.0', ch: 'Sound', title: 'Shape the sound',
       text: 'One pad: warm ↔ bright, mids up ↕ down.',
+      when: () => featHere('equalizer'),
       set: { cat: 'Sound', sub: 'Equalizer' },
       try: { text: 'Drag the dot', done: () => !!settings.eqOn && !!(settings.eqX || settings.eqY) } },
     { id: 'spatial', since: '2.0.0', ch: 'Sound', title: 'Spatial sound',
       text: 'A wider sound with a little room. Best on headphones.',
+      when: () => featHere('spatial-sound'),
       set: { cat: 'Sound', sub: 'Spatial sound' },
       try: { text: 'Turn it on', done: () => !!settings.spatialOn } },
     { id: 'speed', since: '1.9.3', ch: 'Sound', title: 'Speed and pitch',
@@ -266,28 +274,37 @@
 
     { id: 'crossfade', since: '2.0.0', ch: 'Sound', title: 'Crossfade',
       text: 'One song fades into the next. A glow on the progress line shows where it starts. Experimental.',
+      when: () => featHere('crossfade'),
       set: { cat: 'Sound', sub: 'Crossfade (experimental)' }, also: () => [bar],
       try: { text: 'Turn it on', done: () => !!settings.automix } },
 
     { id: 'ai-songs', since: '2.0.0', ch: 'AI songs', title: 'AI songs',
       text: 'Mark them, skip them or hide them.',
+      when: () => featHere('ai-songs'),
       set: { cat: 'AI songs' } },
 
     { id: 'zen', since: '1.6.0', ch: 'Zen', title: 'Zen mode',
       text: () => 'Just the song, full screen' + (tourKey('zen') ? '. Or press ' + tourKey('zen') : '') + '. In the tour it never locks.',
+      when: () => featOn(featOf('zen')),
       target: () => [tourGuide('Zen')], side: 'right',
       auto: true, try: { text: 'Click Zen', done: () => !!zenEl } },
     // inside a Zen preview (zen.js: openZenPreview): no lock, not saved, closed when the tour moves on
     { id: 'zen-card', since: '1.6.0', ch: 'Zen', title: 'A title card', zen: true,
       text: 'The song playing now, big. It changes with every song.',
+      when: () => featOn(featOf('zen')),
       target: () => [zenEl && zenEl.querySelector('.am-zc')] },
     { id: 'zen-lock', since: '1.6.0', ch: 'Zen', title: 'Locked in', zen: true,
       text: 'Pause, next and a sleep timer. Close stays locked for the minutes you pick, so you stay with the music.',
+      when: () => featOn(featOf('zen')),
       target: () => [zenEl && zenEl.querySelector('.am-zctl')] },
     { id: 'zen-look', since: '1.7.0', ch: 'Zen', title: 'Make Zen yours',
       text: () => hasBetterLyrics() ? 'Layouts, fonts, and the line being sung.' : 'Layouts, fonts and what shows.',
+      when: () => featOn(featOf('zen')),
       set: { cat: 'Zen' } },
 
+    { id: 'plugins', since: '2.0.0', ch: 'More', title: 'Plugins',
+      text: "Turn on what you like, and get more made by others.",
+      set: { cat: 'Plugins' } },
     { id: 'keys', since: '1.9.4', ch: 'More', title: 'Shortcuts',
       text: () => (tourKey('palette') ? tourKey('palette') + ' does anything. ' : '') + 'Set your own keys here.',
       when: () => !isMobile(),
@@ -303,7 +320,7 @@
       when: () => !isMobile(),
       set: { cat: 'Misc', rows: ['Logo'] }, also: () => [tourLogo()].filter(Boolean) },
     { id: 'extras', since: '1.9.1', ch: 'More', title: 'Small extras',
-      text: 'Vinyl, a spinning record. Pop, a player page that grows out of the bar.',
+      text: () => (featHere('vinyl') ? 'Vinyl, a spinning record. ' : '') + 'Pop, a player page that grows out of the bar.',
       when: () => !isMobile(),
       set: { cat: 'Misc', rows: ['Vinyl', 'Spin', 'Player page pop'] }, also: () => [bar] },
   ];
@@ -428,6 +445,7 @@
     const fresh = !setEl;                 // just opened: shown in place at once, no glide through the whole page
     if (!setEl) {
       tour.sheet = { cat: setCat };
+      plugPick = '';                      // the Plugins page: all of them
       openSettings(true);
     }
     if (!setEl) return false;
@@ -1158,7 +1176,7 @@
     const go = () => {
       if (!tourDue() || tourEl) return;
       const a = document.activeElement;
-      if (zenEl || setEl || clEl || gmEl || palEl || menuEl || document.hidden || isFullscreen() ||
+      if (mobEl || zenEl || setEl || clEl || gmEl || palEl || menuEl || document.hidden || isFullscreen() ||
           a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) {
         if (++tries < 300) tourWait = setTimeout(go, 2000);
         return;

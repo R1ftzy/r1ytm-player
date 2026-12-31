@@ -322,13 +322,13 @@
     const lib = libraryEntry(gd.items);
     if (lib) { lib.classList.add('am-lib-out'); libReal = lib; }
     const libLabel = lib ? (lib.querySelector('.title') || lib).textContent.trim() || 'Library' : '';
-    if (footList.length !== GUIDE.length + (lib ? 1 : 0) || (footLib && footLib.ttl.textContent !== libLabel)) {
+    if (footList.length !== guideNow().length + (lib ? 1 : 0) || (footLib && footLib.ttl.textContent !== libLabel)) {
       footLib = lib ? makeGuideEntry({ label: libLabel, tip: libLabel, icon: P_LIBRARY, open: () => clickEntry(libReal) }) : null;
       if (footLib) {                                         // YTM's own icon, when it has a plain SVG one
         const ic = [...lib.querySelectorAll('yt-icon svg, svg')].find(n => n.closest('ytmusic-guide-entry-renderer') === lib);
         if (ic) footLib.icon.replaceChildren(ic.cloneNode(true));
       }
-      footList = [...(footLib ? [footLib] : []), ...GUIDE.map(makeGuideEntry)];
+      footList = [...(footLib ? [footLib] : []), ...guideNow().map(makeGuideEntry)];
       gFoot.replaceChildren(...footList.map(e => e.g));
       footKey = '';
     }
@@ -446,7 +446,7 @@
         ${on} ytmusic-player-page { border-${side}: ${space}px solid transparent !important; box-sizing: border-box !important; }`;
     }
     syncLayoutDom();
-    bar.classList.toggle('am-rshort', !!railH && railH < RAIL_SHORT);
+    bar.classList.toggle('am-rshort', !!railH && railH < RAIL_SHORT + apiButtonsH());
     bar.classList.toggle('am-rshorter', !!railH && railH < RAIL_SHORTER);
     setVar(bar, '--am-vx', Math.round(x) + 'px');
     setVar(bar, '--am-vw', Math.round(w) + 'px');
