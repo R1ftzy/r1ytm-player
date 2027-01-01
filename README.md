@@ -2,6 +2,8 @@
 
 **Now more than just** A floating, Apple Music style control bar for YouTube Music. Unofficial, and not affiliated with Google LLC or Apple Inc.
 
+**[Website](https://r1ftzy.github.io/projects/r1ytm)** · [Plugins](https://r1ftzy.github.io/projects/r1ytm/plugins) · [Make a plugin](https://r1ftzy.github.io/projects/r1ytm/make-a-plugin) · [API](https://r1ftzy.github.io/projects/r1ytm/api) · [Changelog](https://r1ftzy.github.io/projects/r1ytm/changelog)
+
 <p align="center">
   <img src="docs/custom-background.png" alt="Player page with a custom background image" width="77.2%">
   <img src="docs/menu.png" alt="The more menu: quick actions on top, grouped items below" width="21.8%">
