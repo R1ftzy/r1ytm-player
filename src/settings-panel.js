@@ -115,6 +115,8 @@
     { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automix', type: 'toggle', label: 'Crossfade between songs', min: 0, max: 1, def: 0,
       change: () => { applySound(); if (!settings.automix) mixing?.stop(); else if (!mixTracks.length) toast('Crossfade starts with the next song that loads'); } },
     { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automixLen', label: 'Length', min: 3, max: 12, step: 1, def: 8, unit: ' s', dep: 'automix' },
+    { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automixAlbum', type: 'toggle', label: 'Crossfade in albums', min: 0, max: 1, def: 0, dep: 'automix' },
+    { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automixLoop', type: 'toggle', label: 'Crossfade in A-B loops', min: 0, max: 1, def: 0, dep: 'automix' },
     // Misc, the last category of the panel (see LATE_GROUPS): YouTube Music's header, updates, experimental features.
     // Its cards show in this order (order of first appearance).
     { group: 'Misc', sub: 'Header', key: 'brand', type: 'choice', label: 'Logo', options: [['Music', 0], ['R1ytm', 1], ['Hidden', 2]],

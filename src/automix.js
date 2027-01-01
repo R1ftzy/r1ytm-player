@@ -7,7 +7,7 @@
   const MIX_SKIP_S = 3;                                  // crossfade when the user presses next
   const mixTracks = [];                                  // the newest audio streams: { kind, init, off, parts, size }
   const mixBySb = new WeakMap();
-  let mixCtx = null, mixing = null, mixPlan = null, mixBusy = false, mixOwnClick = false, mixLoad = 1, mixTried = 0;
+  let mixCtx = null, mixing = null, mixPlan = null, mixBusy = false, mixOwnClick = false, mixLoad = 1, mixSeek = 0.3, mixTried = 0;
 
   const u32 = (b, i) => b[i] * 16777216 + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
   const tagAt = (b, i, t) => { for (let k = 0; k < t.length; k++) if (b[i + k] !== t[k]) return false; return true; };
@@ -260,7 +260,7 @@
   const mixMarkTick = () => {
     const st = songTime(), v = video();
     // only once the crossfade is ready for this song: its ending decoded (mixTick) and the next song known
-    const on = settings.automix && !mixUi && v && st && st.dur >= 45 && mixPlan?.id === mixSongId() && !mixAd() &&
+    const on = settings.automix && !mixUi && v && st && st.dur >= 45 && mixPlan?.id === mixSongId() && !mixPlan.loop && !mixAd() &&
       ytQueueModes()?.repeat !== 'ONE' &&
       !(settings.speed !== 100 && settings.keepPitch);
     if (on && performance.now() - mixNextAt > 1000) { mixNextAt = performance.now(); mixNext = nextSong(); }
@@ -355,7 +355,8 @@
   };
 
   // hand the playing song over: our copy takes its place, YTM skips, then the two cross over
-  const mixHandOff = (copy, { len, fades }) => {
+  // jump: { to, until }: not the next song but a place in this one (s); the copy is heard up to `until` (video's clock)
+  const mixHandOff = (copy, { len, fades, jump }) => {
     const v = video(), { ctx, buffer } = copy;
     const shared = ctx === actx && soundSrc && !soundBroken;
     let guess = v.currentTime - copy.start;
@@ -382,7 +383,7 @@
     gain.gain.setValueAtTime(0, at);
     gain.gain.linearRampToValueAtTime(level, at + 0.06);
     deck.start(at, from);
-    const deckEnds = at + (buffer.duration - from) / v.playbackRate;
+    const deckEnds = at + (Math.min(buffer.duration, jump ? jump.until - copy.start : Infinity) - from) / v.playbackRate;
 
     const oldId = mixSongId(), t0 = performance.now();
     let skipped = 0, faded = 0, fade = 0, newId = '', lastCur = 0, timer = 0;
@@ -401,7 +402,7 @@
       if (why === 'the next song did not start') toast('No crossfade: ' + why);
     };
     mixing = { stop: () => finish('stopped') };
-    mixUiStart(Math.min(len, deckEnds - at));
+    if (!jump) mixUiStart(Math.min(len, deckEnds - at));
     timer = setInterval(() => {
       const now = performance.now();
       if (!skipped) {
@@ -411,7 +412,7 @@
           // YTM may have moved on by itself in these 120 ms: pressing next then would skip a song
           if (mixSongId() !== oldId || v.ended) return finish('the song changed by itself');
           skipped = now;
-          mixPressNext();
+          if (jump) seekSong(jump.to); else mixPressNext();
         }
         return;
       }
@@ -420,10 +421,12 @@
         mix = 0;
         apply();
         if (mixAd()) return finish('an ad came');
-        if (mixSongId() !== oldId && !v.paused && v.readyState >= 3 && cur > 0.02 && cur < 6) {
+        const there = jump ? !v.seeking && cur > jump.to + 0.02 && cur < jump.to + 6 : mixSongId() !== oldId && cur > 0.02 && cur < 6;
+        if (there && !v.paused && v.readyState >= 3) {
           faded = now;
           newId = mixSongId();
-          mixLoad = (now - skipped) / 1000;
+          const load = (now - skipped) / 1000;
+          if (jump) mixSeek = load; else mixLoad = load;
           const t = ctx.currentTime;
           fade = Math.max(1, Math.min(len, deckEnds - t));
           mixUiFade(fade);
@@ -434,8 +437,8 @@
             low.frequency.setValueAtTime(20, t);
             low.frequency.exponentialRampToValueAtTime(400, t + fade * 0.6);
           }
-          console.log(`[am-bar] crossfade: next song after ${mixLoad.toFixed(2)} s, ${fade.toFixed(1)} s${fades ? ', the old one fades itself' : ''}`);
-        } else if (now - skipped > 12000 || ctx.currentTime > deckEnds + 4) finish('the next song did not start');
+          console.log(`[am-bar] crossfade: ${jump ? 'back in the loop' : 'next song'} after ${load.toFixed(2)} s, ${fade.toFixed(1)} s${fades ? ', the old one fades itself' : ''}`);
+        } else if (now - skipped > 12000 || ctx.currentTime > deckEnds + 4) finish(jump ? 'the loop did not go back' : 'the next song did not start');
         lastCur = cur;
         return;
       }
@@ -452,19 +455,19 @@
   };
 
   // why a transition can't start now, or null
-  const mixBlock = () => {
+  const mixBlock = loop => {
     const v = video();
     if (!v || !songTime()) return 'nothing is playing';
     if (v.paused) return 'paused';
     if (v.muted || !v.volume) return 'muted';
     if (mixAd()) return 'an ad is playing';
     if (settings.speed !== 100 && settings.keepPitch) return 'the speed is not 1× (or turn off Keep pitch)';
-    if (ytQueueModes()?.repeat === 'ONE') return 'repeat one is on';
+    if (!loop && ytQueueModes()?.repeat === 'ONE') return 'repeat one is on';
     return null;
   };
   // may one start? The song's time and where it starts on the video's clock
-  const mixReady = () => {
-    if (!settings.automix || mixing || mixBusy || mixBlock()) return null;
+  const mixReady = loop => {
+    if (!settings.automix || mixing || mixBusy || mixBlock(loop)) return null;
     const v = video(), st = songTime();
     return { v, st, songStart: v.currentTime - st.cur, id: mixSongId() };
   };
@@ -486,13 +489,56 @@
   const mixOnSeek = e => { if (e.target instanceof Element && e.target.closest('.am-track, #progress-bar')) { mixJumped(); mixing?.stop(); } };
   addEventListener('pointerdown', mixOnSeek, true);
 
+  // an album played from its page: its songs often run into each other. After the last one YTM goes on with other songs,
+  // from another list
+  const mixInAlbum = () => {
+    if (settings.automixAlbum) return false;
+    const items = queueItems(), i = queueAt(items), list = n => n?.data.navigationEndpoint?.watchEndpoint?.playlistId || '';
+    return i >= 0 && /^OLAK5uy_/.test(list(items[i])) && (i + 1 >= items.length || list(items[i + 1]) === list(items[i]));
+  };
+  // a loop on the progress line (plugins.js: makeRange): the song goes back before it ends, or from its end to its start, so
+  // the next one must not come in. Next still crossfades
+  const mixLoop = () => [...apiRanges].find(r => r.loop);
+  const MIX_LOOP_MIN = 6;                                // s: a shorter part just jumps back
+  // the jump back as a crossfade: the same hand-over, to the start of the loop
+  const mixLoopTick = async r => {
+    const ok = !r.held && mixReady(true);
+    if (!ok) return;
+    const [a, b] = r.loop, { v, st, songStart, id } = ok, rate = v.playbackRate;
+    const last = a > b && st.cur >= a - 0.5;             // A after B, in the last part of the song: on to its start
+    const end = last ? st.dur : Math.min(b, st.dur), to = last ? 0 : a, size = last ? end - a : a > b ? b : end - a;
+    if (size < MIX_LOOP_MIN || st.cur > end) return;
+    const len = Math.min(settings.automixLen, size / 3), margin = Math.max(0.4, Math.min(2, mixSeek + 0.3));
+    if (end - st.cur > MIX_LOOKAHEAD) return;
+    const key = [id, end.toFixed(1), to.toFixed(1)].join();
+    if (mixPlan?.loop !== key || Math.abs(mixPlan.songStart - songStart) > 2) {
+      if ((end - st.cur) / rate < len + margin + 0.5 || performance.now() - mixTried < 1000) return;
+      mixTried = performance.now();
+      const got = mixRun(songStart, songStart + Math.max(0, end - 20), songStart + end, songStart + st.dur);
+      if (!got) return;
+      mixBusy = true;
+      try {
+        const copy = await mixDecode(got);
+        if (copy) mixPlan = { id, loop: key, songStart, copy, ...(last ? mixEnding(copy) : { end: songStart + end, fades: false }) };
+      } catch (e) { console.warn('[am-bar] crossfade: decode', e); }
+      mixBusy = false;
+      return;
+    }
+    const sound = (mixPlan.end - v.currentTime) / rate;
+    if (v.seeking || v.readyState < 3 || sound > len + margin || sound < 1.5) return;
+    mixHandOff(mixPlan.copy, { len, fades: mixPlan.fades, jump: { to, until: mixPlan.end } });       // the plan is kept for the next round
+  };
+  let mixAlbum = false, mixAlbumAt = 0;
   const mixTick = async () => {
     if (mixSongId() !== mixLastId) { mixLastId = mixSongId(); mixJumped(); }
+    const loop = mixLoop();
+    if (loop) { if (settings.automixLoop) await mixLoopTick(loop); else mixPlan = null; return; }
+    if (mixPlan?.loop) mixPlan = null;
     // the song is about to end and nothing is ready: say why
     const now = songTime(), v0 = video();
     if (settings.automix && !mixing && !mixBusy && v0 && !v0.paused && now && now.dur >= 45 && now.dur - now.cur < 3 &&
         performance.now() - mixJumpAt > 5000 &&
-        mixTold !== mixSongId()) {
+        mixTold !== mixSongId() && !mixInAlbum()) {
       mixTold = mixSongId();
       mixSay(mixBlock() || (!mixContext() ? 'click the page once so sound can start' : mixError || mixNoCopy()));
     }
@@ -500,6 +546,8 @@
     if (!r || r.st.dur < 45) return;
     const { v, st, songStart, id } = r, left = st.dur - st.cur;
     if (left > MIX_LOOKAHEAD) { mixPlan = null; return; }
+    if (performance.now() - mixAlbumAt > 1000) { mixAlbumAt = performance.now(); mixAlbum = mixInAlbum(); }       // it scans the queue
+    if (mixAlbum) { mixPlan = null; return; }
     if (mixPlan?.id !== id || Math.abs(mixPlan.songStart - songStart) > 2) {
       if (left < 4 || performance.now() - mixTried < 1000) return;
       mixTried = performance.now();
@@ -529,7 +577,7 @@
   const mixOnClick = e => {
     if (mixOwnClick || !(e.target instanceof Element) || !e.target.closest('.next-button')) return;
     if (mixing) { mixing.stop(); return; }
-    if (!settings.automix || mixBusy) return;
+    if (!settings.automix || mixBusy || mixInAlbum()) return;
     const r = mixReady();
     if (!r) return mixSay(mixBlock() || 'still busy');
     if (!mixContext()) return mixSay('click the page once so sound can start');

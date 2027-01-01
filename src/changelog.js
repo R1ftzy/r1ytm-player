@@ -7,10 +7,11 @@
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
     { v: '2.0.0', date: '2027-01-01', title: '2.0: plugins, and an API for your own scripts', items: [
-      'Plugins, on a page of their own in the settings. Get more, and delete the ones you don\'t use, with the new r1ytm Plugins extension',
-      'New: Trash bin (never play a song again) and A-B loop (repeat part of a song)',
-      'The visualiser, Zen mode, AI songs, the equalizer, spatial sound, crossfade and vinyl are plugins now. Their settings are where they were, and on the Plugins page too',
-      'Anyone can make a plugin: menu items, bar buttons, shortcuts and settings',
+      'Plugins: a new page in the settings to turn them on and off. Get more, and delete the ones you don\'t use, with the r1ytm Plugins extension',
+      'New plugins: Trash bin (never play a song again) and A-B loop (drag A and B on the progress bar to repeat a part)',
+      'The visualiser, Zen mode, AI songs, the equalizer, spatial sound, crossfade and vinyl are plugins now. Their settings are where they were',
+      'Anyone can make a plugin: menu items, bar buttons, marks on the progress bar, shortcuts and settings',
+      'Crossfade: off in albums now, and it leaves A-B loops alone. Sound has a switch for each',
       'The API: window.r1ytm has the song, the player, events, every setting and every shortcut action. Type r1ytm.help() in the console to start',
       'Settings export and import include your plugins\' settings and data',
       'A warning when YouTube Music shows its mobile version: r1ytm is made for desktop',

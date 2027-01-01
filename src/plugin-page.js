@@ -16,9 +16,9 @@
      undoes it. rows(box): its options; returns what shows the switch in them, or nothing (then they are built again).
      null: it has none now */
   const plugItems = () => [
-    ...FEATURES.map(f => ({ id: f.id, name: f.name, about: f.about, color: f.color, cover: f.cover, error: '', here: !f.gone, on: featOn(f), fixed: !managerIds,
+    ...FEATURES.map(f => ({ id: f.id, name: f.name, about: f.about, icon: f.icon, error: '', here: !f.gone, on: featOn(f), fixed: !managerIds,
       rows: f.gone || f.off ? null : box => (f.rows || featRows)(box, f), turn: on => featTurn(f, on), remove: () => featDelete(f) })),
-    ...[...plugins.values()].map(p => ({ id: p.id, name: p.name, about: p.about, color: p.color, cover: p.cover, error: p.error,
+    ...[...plugins.values()].map(p => ({ id: p.id, name: p.name, about: p.about, icon: p.icon, error: p.error,
       here: pluginHere(p), on: !!p.run, fixed: !managerIds || !(p.shipped || managerIds.has(p.id)),
       rows: p.run && p.run.options ? box => { addedRows(p, box); } : null, turn: on => switchPlugin(p, on), remove: () => deletePlugin(p) })),
   ];
@@ -38,22 +38,14 @@
     }
   };
 
-  const coverSvg = rows => {
-    const s = svgEl('svg', { viewBox: `0 0 ${rows[0].length} ${rows.length}`, 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' });
-    rows.forEach((row, y) => {
-      for (const m of row.matchAll(/([^.])\1*/g)) svgEl('rect', { x: m.index, y, width: m[0].length, height: 1, style: 'fill: ' + COVER_COLORS[m[1]] }, s);
-    });
-    return s;
-  };
   // the cover: always a square, so it can grow and shrink into any other place of it
   const plugCover = (x, parent) => {
     const c = el('span', 'am-pc', parent);
     c.dataset.plug = x.id;
-    c.append(x.cover ? coverSvg(x.cover) : svg(P_PLUGIN));
+    c.append(svg(x.icon));
     return c;
   };
   const plugPaint = (n, x) => {
-    n.style.setProperty('--plug', x.color);
     n.classList.toggle('am-on', x.on);
   };
 
@@ -99,7 +91,6 @@
     }
     const browse = el('button', 'am-pr am-pr-main', list);
     el('span', 'am-pc', browse).append(svg(P_PLUGIN));
-    browse.style.setProperty('--plug', '#fa586a');
     const bt = el('span', 'am-pr-text am-pr-grow', browse);
     el('span', 'am-pt-name', bt).textContent = 'Browse plugins';
     el('span', 'am-pt-sub', bt).textContent = managerIds ? 'In r1ytm Plugins' : 'Get r1ytm Plugins on GitHub';
@@ -320,9 +311,8 @@
 
     .am-pc { position: relative; display: grid; place-items: center; box-sizing: border-box; aspect-ratio: 1; border-radius: 20%; transform-origin: 0 0;
       background: rgb(255 255 255 / .07); transition: background .3s, scale .4s var(--spring); }
-    .am-pc > svg { width: 72%; height: 72%; fill: var(--plug); filter: saturate(.15) brightness(.72); transition: filter .3s; }
-    .am-on .am-pc, .am-pr .am-pc { background: color-mix(in srgb, var(--plug) 26%, #17171a); }
-    .am-on .am-pc > svg, .am-pr .am-pc > svg { filter: none; }
+    .am-pc > svg { width: 44%; height: 44%; fill: #fff; opacity: .4; transition: opacity .3s; }
+    .am-on .am-pc > svg, .am-pr .am-pc > svg { opacity: 1; }
     .am-pc.am-fly { z-index: 2; }
 
     .am-plug-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; margin-bottom: 22px; }

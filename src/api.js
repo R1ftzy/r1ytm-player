@@ -120,6 +120,7 @@
   // the listeners are guarded (plugins.js): one that fails never stops the others or the loop
   const apiTell = (name, data) => { for (const fn of [...apiOn[name]]) fn(data); };
   const syncApi = () => {
+    apiRanges.forEach(r => r.show());                                // plugins.js: a part of the song on the progress line
     apiButtons.forEach(b => b.show());                                // plugins.js: buttons that are on / off
     if (!Object.values(apiOn).some(l => l.size)) { apiWas = null; return; }
     if (mixAd()) return;                                              // an ad is not a song

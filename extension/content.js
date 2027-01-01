@@ -1463,6 +1463,27 @@ const r1ytm = (() => {
     .am-fill { position: absolute; left: 0; top: 3px; height: 3px; width: 0; border-radius: 2px;
       background: rgb(255 255 255 / .75); }
     .am-track { touch-action: none; }
+    /* A and B of a plugin (plugins.js: makeRange) */
+    .am-range { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+    .am-range[hidden] { display: none; }
+    .am-range-part { position: absolute; top: 1px; height: 7px; border-radius: 2px; background: var(--plug); opacity: .45; }
+    .am-range-end { all: unset; box-sizing: border-box; position: absolute; top: 50%; width: 18px; height: 26px; translate: -14px -50%; pointer-events: auto; cursor: ew-resize; touch-action: none;
+      color: #0b0b0d; font-size: 0; }
+    .am-range-r { translate: -4px -50%; }        /* each reaches outwards: close together they can still be taken */
+    .am-range-end::before { content: ""; position: absolute; left: 14px; top: 4px; bottom: 4px; width: 3px; translate: -50% 0; border-radius: 2px; background: var(--plug); box-shadow: 0 0 0 1.5px rgb(0 0 0 / .45);
+      transition: scale .25s cubic-bezier(.3, 1.5, .5, 1); }
+    .am-range-r::before { left: 4px; }
+    .am-range-end::after { content: "A"; position: absolute; right: 2.5px; bottom: calc(100% - 3px); min-width: 15px; box-sizing: border-box; padding: 0 4px; border-radius: 5px;
+      background: var(--plug); font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; white-space: nowrap; }
+    .am-range-r::after { right: auto; left: 2.5px; }
+    .am-range-end + .am-range-end::after { content: "B"; }
+    .am-range-end:is(:hover, .am-held, :focus-visible)::before { scale: 1.35 1.15; }
+    .am-range-end:is(.am-held, :focus-visible)::after { content: "A  " attr(data-time); }
+    .am-range-end + .am-range-end:is(.am-held, :focus-visible)::after { content: "B  " attr(data-time); }
+    .am-range-end.am-held { z-index: 1; }
+    /* a side bar's strip is cut at its top: the letters are under the line there, with room for them */
+    .am-fly .am-track:has(> .am-range:not([hidden])) { margin-bottom: 22px; }
+    .am-fly .am-range-end::after { bottom: auto; top: calc(100% - 4px); }
 
     /* easy progress bar: thicker with a knob while pointed at or dragged; a slightly taller (invisible) hover area */
     html.am-easy-track .am-track::after { content: ""; position: absolute; inset: -4px 0 -2px; }
@@ -2266,6 +2287,8 @@ const r1ytm = (() => {
     { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automix', type: 'toggle', label: 'Crossfade between songs', min: 0, max: 1, def: 0,
       change: () => { applySound(); if (!settings.automix) mixing?.stop(); else if (!mixTracks.length) toast('Crossfade starts with the next song that loads'); } },
     { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automixLen', label: 'Length', min: 3, max: 12, step: 1, def: 8, unit: ' s', dep: 'automix' },
+    { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automixAlbum', type: 'toggle', label: 'Crossfade in albums', min: 0, max: 1, def: 0, dep: 'automix' },
+    { group: 'Sound', sub: 'Crossfade (experimental)', key: 'automixLoop', type: 'toggle', label: 'Crossfade in A-B loops', min: 0, max: 1, def: 0, dep: 'automix' },
     // Misc, the last category of the panel (see LATE_GROUPS): YouTube Music's header, updates, experimental features.
     // Its cards show in this order (order of first appearance).
     { group: 'Misc', sub: 'Header', key: 'brand', type: 'choice', label: 'Logo', options: [['Music', 0], ['R1ytm', 1], ['Hidden', 2]],
@@ -3470,7 +3493,7 @@ const r1ytm = (() => {
   const MIX_SKIP_S = 3;                                  // crossfade when the user presses next
   const mixTracks = [];                                  // the newest audio streams: { kind, init, off, parts, size }
   const mixBySb = new WeakMap();
-  let mixCtx = null, mixing = null, mixPlan = null, mixBusy = false, mixOwnClick = false, mixLoad = 1, mixTried = 0;
+  let mixCtx = null, mixing = null, mixPlan = null, mixBusy = false, mixOwnClick = false, mixLoad = 1, mixSeek = 0.3, mixTried = 0;
 
   const u32 = (b, i) => b[i] * 16777216 + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
   const tagAt = (b, i, t) => { for (let k = 0; k < t.length; k++) if (b[i + k] !== t[k]) return false; return true; };
@@ -3723,7 +3746,7 @@ const r1ytm = (() => {
   const mixMarkTick = () => {
     const st = songTime(), v = video();
     // only once the crossfade is ready for this song: its ending decoded (mixTick) and the next song known
-    const on = settings.automix && !mixUi && v && st && st.dur >= 45 && mixPlan?.id === mixSongId() && !mixAd() &&
+    const on = settings.automix && !mixUi && v && st && st.dur >= 45 && mixPlan?.id === mixSongId() && !mixPlan.loop && !mixAd() &&
       ytQueueModes()?.repeat !== 'ONE' &&
       !(settings.speed !== 100 && settings.keepPitch);
     if (on && performance.now() - mixNextAt > 1000) { mixNextAt = performance.now(); mixNext = nextSong(); }
@@ -3818,7 +3841,8 @@ const r1ytm = (() => {
   };
 
   // hand the playing song over: our copy takes its place, YTM skips, then the two cross over
-  const mixHandOff = (copy, { len, fades }) => {
+  // jump: { to, until }: not the next song but a place in this one (s); the copy is heard up to `until` (video's clock)
+  const mixHandOff = (copy, { len, fades, jump }) => {
     const v = video(), { ctx, buffer } = copy;
     const shared = ctx === actx && soundSrc && !soundBroken;
     let guess = v.currentTime - copy.start;
@@ -3845,7 +3869,7 @@ const r1ytm = (() => {
     gain.gain.setValueAtTime(0, at);
     gain.gain.linearRampToValueAtTime(level, at + 0.06);
     deck.start(at, from);
-    const deckEnds = at + (buffer.duration - from) / v.playbackRate;
+    const deckEnds = at + (Math.min(buffer.duration, jump ? jump.until - copy.start : Infinity) - from) / v.playbackRate;
 
     const oldId = mixSongId(), t0 = performance.now();
     let skipped = 0, faded = 0, fade = 0, newId = '', lastCur = 0, timer = 0;
@@ -3864,7 +3888,7 @@ const r1ytm = (() => {
       if (why === 'the next song did not start') toast('No crossfade: ' + why);
     };
     mixing = { stop: () => finish('stopped') };
-    mixUiStart(Math.min(len, deckEnds - at));
+    if (!jump) mixUiStart(Math.min(len, deckEnds - at));
     timer = setInterval(() => {
       const now = performance.now();
       if (!skipped) {
@@ -3874,7 +3898,7 @@ const r1ytm = (() => {
           // YTM may have moved on by itself in these 120 ms: pressing next then would skip a song
           if (mixSongId() !== oldId || v.ended) return finish('the song changed by itself');
           skipped = now;
-          mixPressNext();
+          if (jump) seekSong(jump.to); else mixPressNext();
         }
         return;
       }
@@ -3883,10 +3907,12 @@ const r1ytm = (() => {
         mix = 0;
         apply();
         if (mixAd()) return finish('an ad came');
-        if (mixSongId() !== oldId && !v.paused && v.readyState >= 3 && cur > 0.02 && cur < 6) {
+        const there = jump ? !v.seeking && cur > jump.to + 0.02 && cur < jump.to + 6 : mixSongId() !== oldId && cur > 0.02 && cur < 6;
+        if (there && !v.paused && v.readyState >= 3) {
           faded = now;
           newId = mixSongId();
-          mixLoad = (now - skipped) / 1000;
+          const load = (now - skipped) / 1000;
+          if (jump) mixSeek = load; else mixLoad = load;
           const t = ctx.currentTime;
           fade = Math.max(1, Math.min(len, deckEnds - t));
           mixUiFade(fade);
@@ -3897,8 +3923,8 @@ const r1ytm = (() => {
             low.frequency.setValueAtTime(20, t);
             low.frequency.exponentialRampToValueAtTime(400, t + fade * 0.6);
           }
-          console.log(`[am-bar] crossfade: next song after ${mixLoad.toFixed(2)} s, ${fade.toFixed(1)} s${fades ? ', the old one fades itself' : ''}`);
-        } else if (now - skipped > 12000 || ctx.currentTime > deckEnds + 4) finish('the next song did not start');
+          console.log(`[am-bar] crossfade: ${jump ? 'back in the loop' : 'next song'} after ${load.toFixed(2)} s, ${fade.toFixed(1)} s${fades ? ', the old one fades itself' : ''}`);
+        } else if (now - skipped > 12000 || ctx.currentTime > deckEnds + 4) finish(jump ? 'the loop did not go back' : 'the next song did not start');
         lastCur = cur;
         return;
       }
@@ -3915,19 +3941,19 @@ const r1ytm = (() => {
   };
 
   // why a transition can't start now, or null
-  const mixBlock = () => {
+  const mixBlock = loop => {
     const v = video();
     if (!v || !songTime()) return 'nothing is playing';
     if (v.paused) return 'paused';
     if (v.muted || !v.volume) return 'muted';
     if (mixAd()) return 'an ad is playing';
     if (settings.speed !== 100 && settings.keepPitch) return 'the speed is not 1× (or turn off Keep pitch)';
-    if (ytQueueModes()?.repeat === 'ONE') return 'repeat one is on';
+    if (!loop && ytQueueModes()?.repeat === 'ONE') return 'repeat one is on';
     return null;
   };
   // may one start? The song's time and where it starts on the video's clock
-  const mixReady = () => {
-    if (!settings.automix || mixing || mixBusy || mixBlock()) return null;
+  const mixReady = loop => {
+    if (!settings.automix || mixing || mixBusy || mixBlock(loop)) return null;
     const v = video(), st = songTime();
     return { v, st, songStart: v.currentTime - st.cur, id: mixSongId() };
   };
@@ -3949,13 +3975,56 @@ const r1ytm = (() => {
   const mixOnSeek = e => { if (e.target instanceof Element && e.target.closest('.am-track, #progress-bar')) { mixJumped(); mixing?.stop(); } };
   addEventListener('pointerdown', mixOnSeek, true);
 
+  // an album played from its page: its songs often run into each other. After the last one YTM goes on with other songs,
+  // from another list
+  const mixInAlbum = () => {
+    if (settings.automixAlbum) return false;
+    const items = queueItems(), i = queueAt(items), list = n => n?.data.navigationEndpoint?.watchEndpoint?.playlistId || '';
+    return i >= 0 && /^OLAK5uy_/.test(list(items[i])) && (i + 1 >= items.length || list(items[i + 1]) === list(items[i]));
+  };
+  // a loop on the progress line (plugins.js: makeRange): the song goes back before it ends, or from its end to its start, so
+  // the next one must not come in. Next still crossfades
+  const mixLoop = () => [...apiRanges].find(r => r.loop);
+  const MIX_LOOP_MIN = 6;                                // s: a shorter part just jumps back
+  // the jump back as a crossfade: the same hand-over, to the start of the loop
+  const mixLoopTick = async r => {
+    const ok = !r.held && mixReady(true);
+    if (!ok) return;
+    const [a, b] = r.loop, { v, st, songStart, id } = ok, rate = v.playbackRate;
+    const last = a > b && st.cur >= a - 0.5;             // A after B, in the last part of the song: on to its start
+    const end = last ? st.dur : Math.min(b, st.dur), to = last ? 0 : a, size = last ? end - a : a > b ? b : end - a;
+    if (size < MIX_LOOP_MIN || st.cur > end) return;
+    const len = Math.min(settings.automixLen, size / 3), margin = Math.max(0.4, Math.min(2, mixSeek + 0.3));
+    if (end - st.cur > MIX_LOOKAHEAD) return;
+    const key = [id, end.toFixed(1), to.toFixed(1)].join();
+    if (mixPlan?.loop !== key || Math.abs(mixPlan.songStart - songStart) > 2) {
+      if ((end - st.cur) / rate < len + margin + 0.5 || performance.now() - mixTried < 1000) return;
+      mixTried = performance.now();
+      const got = mixRun(songStart, songStart + Math.max(0, end - 20), songStart + end, songStart + st.dur);
+      if (!got) return;
+      mixBusy = true;
+      try {
+        const copy = await mixDecode(got);
+        if (copy) mixPlan = { id, loop: key, songStart, copy, ...(last ? mixEnding(copy) : { end: songStart + end, fades: false }) };
+      } catch (e) { console.warn('[am-bar] crossfade: decode', e); }
+      mixBusy = false;
+      return;
+    }
+    const sound = (mixPlan.end - v.currentTime) / rate;
+    if (v.seeking || v.readyState < 3 || sound > len + margin || sound < 1.5) return;
+    mixHandOff(mixPlan.copy, { len, fades: mixPlan.fades, jump: { to, until: mixPlan.end } });       // the plan is kept for the next round
+  };
+  let mixAlbum = false, mixAlbumAt = 0;
   const mixTick = async () => {
     if (mixSongId() !== mixLastId) { mixLastId = mixSongId(); mixJumped(); }
+    const loop = mixLoop();
+    if (loop) { if (settings.automixLoop) await mixLoopTick(loop); else mixPlan = null; return; }
+    if (mixPlan?.loop) mixPlan = null;
     // the song is about to end and nothing is ready: say why
     const now = songTime(), v0 = video();
     if (settings.automix && !mixing && !mixBusy && v0 && !v0.paused && now && now.dur >= 45 && now.dur - now.cur < 3 &&
         performance.now() - mixJumpAt > 5000 &&
-        mixTold !== mixSongId()) {
+        mixTold !== mixSongId() && !mixInAlbum()) {
       mixTold = mixSongId();
       mixSay(mixBlock() || (!mixContext() ? 'click the page once so sound can start' : mixError || mixNoCopy()));
     }
@@ -3963,6 +4032,8 @@ const r1ytm = (() => {
     if (!r || r.st.dur < 45) return;
     const { v, st, songStart, id } = r, left = st.dur - st.cur;
     if (left > MIX_LOOKAHEAD) { mixPlan = null; return; }
+    if (performance.now() - mixAlbumAt > 1000) { mixAlbumAt = performance.now(); mixAlbum = mixInAlbum(); }       // it scans the queue
+    if (mixAlbum) { mixPlan = null; return; }
     if (mixPlan?.id !== id || Math.abs(mixPlan.songStart - songStart) > 2) {
       if (left < 4 || performance.now() - mixTried < 1000) return;
       mixTried = performance.now();
@@ -3992,7 +4063,7 @@ const r1ytm = (() => {
   const mixOnClick = e => {
     if (mixOwnClick || !(e.target instanceof Element) || !e.target.closest('.next-button')) return;
     if (mixing) { mixing.stop(); return; }
-    if (!settings.automix || mixBusy) return;
+    if (!settings.automix || mixBusy || mixInAlbum()) return;
     const r = mixReady();
     if (!r) return mixSay(mixBlock() || 'still busy');
     if (!mixContext()) return mixSay('click the page once so sound can start');
@@ -8409,7 +8480,7 @@ const r1ytm = (() => {
 
     // the visualiser in parts of a few rows each, side by side in the settings: each part fits on screen
     { id: 'visualiser', since: '2.0.0', ch: 'Visualiser', title: 'Visualiser',
-      text: 'The music dances out of the bar. Pick a style.',
+      text: 'Audio visualiser on the player bar. Pick a style.',
       when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
       try: { text: 'Turn it on', done: () => !!settings.visualiser } },
@@ -8498,7 +8569,7 @@ const r1ytm = (() => {
       set: { cat: 'AI songs' } },
 
     { id: 'zen', since: '1.6.0', ch: 'Zen', title: 'Zen mode',
-      text: () => 'Just the song, full screen' + (tourKey('zen') ? '. Or press ' + tourKey('zen') : '') + '. In the tour it never locks.',
+      text: () => 'Fullscreen player' + (tourKey('zen') ? '. Or press ' + tourKey('zen') : '') + '. In the tour it never locks.',
       when: () => featOn(featOf('zen')),
       target: () => [tourGuide('Zen')], side: 'right',
       auto: true, try: { text: 'Click Zen', done: () => !!zenEl } },
@@ -8517,7 +8588,8 @@ const r1ytm = (() => {
       set: { cat: 'Zen' } },
 
     { id: 'plugins', since: '2.0.0', ch: 'More', title: 'Plugins',
-      text: "Turn on what you like, and get more made by others.",
+      text: () => (managerIds ? 'Turn them on and off here, and get more with Browse plugins.' : 'Turn them on and off here. To add more, get the r1ytm Plugins extension.') +
+        ' Plugins made by other users run at your own risk.',
       set: { cat: 'Plugins' } },
     { id: 'keys', since: '1.9.4', ch: 'More', title: 'Shortcuts',
       text: () => (tourKey('palette') ? tourKey('palette') + ' does anything. ' : '') + 'Set your own keys here.',
@@ -9416,10 +9488,11 @@ const r1ytm = (() => {
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
     { v: '2.0.0', date: '2027-01-01', title: '2.0: plugins, and an API for your own scripts', items: [
-      'Plugins, on a page of their own in the settings. Get more, and delete the ones you don\'t use, with the new r1ytm Plugins extension',
-      'New: Trash bin (never play a song again) and A-B loop (repeat part of a song)',
-      'The visualiser, Zen mode, AI songs, the equalizer, spatial sound, crossfade and vinyl are plugins now. Their settings are where they were, and on the Plugins page too',
-      'Anyone can make a plugin: menu items, bar buttons, shortcuts and settings',
+      'Plugins: a new page in the settings to turn them on and off. Get more, and delete the ones you don\'t use, with the r1ytm Plugins extension',
+      'New plugins: Trash bin (never play a song again) and A-B loop (drag A and B on the progress bar to repeat a part)',
+      'The visualiser, Zen mode, AI songs, the equalizer, spatial sound, crossfade and vinyl are plugins now. Their settings are where they were',
+      'Anyone can make a plugin: menu items, bar buttons, marks on the progress bar, shortcuts and settings',
+      'Crossfade: off in albums now, and it leaves A-B loops alone. Sound has a switch for each',
       'The API: window.r1ytm has the song, the player, events, every setting and every shortcut action. Type r1ytm.help() in the console to start',
       'Settings export and import include your plugins\' settings and data',
       'A warning when YouTube Music shows its mobile version: r1ytm is made for desktop',
@@ -10415,14 +10488,16 @@ const r1ytm = (() => {
     const thumbs = (d.thumbnail && d.thumbnail.thumbnails) || [];
     return { title: runText(d.title), sub: runText(d.shortBylineText || d.longBylineText), img: thumbs.length ? thumbs[thumbs.length - 1].url : '' };
   };
-  const nextSong = () => {
-    const items = queueItems();
+  const queueAt = items => {
     // the row playing now: the one with the speaker icon (play state playing / paused); else the video playing now;
     // YTM's "selected" mark last (it can stay on another row, e.g. the one the queue was started from)
     const vid = curVideoId();
     let i = items.findIndex(n => /^(playing|paused|loading)$/.test(n.getAttribute('play-button-state') || ''));
     if (i < 0 && vid) i = items.findIndex(n => n.data.videoId === vid);
-    if (i < 0) i = items.findIndex(n => n.hasAttribute('selected'));
+    return i < 0 ? items.findIndex(n => n.hasAttribute('selected')) : i;
+  };
+  const nextSong = () => {
+    const items = queueItems(), i = queueAt(items);
     if (i < 0) return null;
     if (rep.classList.contains('am-one')) return Object.assign(itemInfo(items[i]), { head: 'Repeat one' });
     if (i + 1 < items.length) return Object.assign(itemInfo(items[i + 1]), { head: 'Up next' });
@@ -11202,199 +11277,24 @@ const r1ytm = (() => {
     return () => { if (was !== null) store.set(k, was); };
   };
   const FEATURES = [
-    { id: 'visualiser', name: 'Visualiser', about: 'The music dances out of the bar', color: '#2d89ef', key: 'visualiser', at: ['Visualiser'], acts: ['visualiser'],
+    { id: 'visualiser', name: 'Visualiser', about: 'Audio visualiser on the player bar', key: 'visualiser', at: ['Visualiser'], acts: ['visualiser'],
       rows: (box, f) => { const show = featRows(box, f); ui.toggle(box.lastElementChild, 'Blend colors between songs', () => settings.visBlend, v => { settings.visBlend = v; saveSettings(); }); return show; },
       also: ['visBlend', 'visG0', 'visG1', 'visG2', 'visG3', 'visG4', 'visG5', 'visG6', 'visG7'],
-      cover: [
-      '........................',
-      '........................',
-      '........................',
-      '.................##.....',
-      '.................##.....',
-      '........##.......AA.....',
-      '........##.......AA.....',
-      '........AA.......AA.....',
-      '........AA....##.AA.....',
-      '........AA....##.AA.....',
-      '.....##.AA....AA.AA.....',
-      '.....##.AA....AA.AA.....',
-      '.....AA.AA.##.AA.AA.....',
-      '.....AA.AA.##.AA.AA.##..',
-      '.....AA.AA.AA.AA.AA.##..',
-      '..##.AA.AA.AA.AA.AA.AA..',
-      '..##.AA.AA.AA.AA.AA.AA..',
-      '..AA.AA.AA.AA.AA.AA.AA..',
-      '..aa.aa.aa.aa.aa.aa.aa..',
-      '..aa.aa.aa.aa.aa.aa.aa..',
-      '..aa.aa.aa.aa.aa.aa.aa..',
-      '........................',
-      '........................',
-      '........................',
-    ] },
-    { id: 'zen', name: 'Zen mode', about: 'Just the song, full screen, locked for a while', color: '#8e8cd8', at: ['Zen'], acts: ['zen'],
+      icon: 'M7 18h2V6H7zm4 4h2V2h-2zm-8-8h2v-4H3zm12 4h2V6h-2zm4-8v4h2v-4z' },
+    { id: 'zen', name: 'Zen mode', about: 'Fullscreen player with a lock timer', at: ['Zen'], acts: ['zen'],
       forget: () => featForgetKey(ZEN_MIN_KEY),
-      cover: [
-      '........................',
-      '........................',
-      '........................',
-      '........###....a........',
-      '.......###..............',
-      '......####..............',
-      '......###........A......',
-      '.....####...............',
-      '.....####...............',
-      '.....#####..............',
-      '.....#####..........a...',
-      '.....######.............',
-      '......######............',
-      '......############......',
-      '.......##########.......',
-      '........########........',
-      '........................',
-      '........................',
-      '........................',
-      '...AAAAAAAAAAAAAAAAAA...',
-      '........................',
-      '......aaaaaaaaaaaa......',
-      '........................',
-      '........................',
-    ] },
-    { id: 'ai-songs', name: 'AI songs', about: 'Marks, skips or hides AI-generated songs', color: '#ff8a3d', key: 'aiMode', at: ['AI songs'], also: ['aiListMusic', 'aiListAis'], acts: ['aiMode'],
+      get icon() { return P_ZEN; } },
+    { id: 'ai-songs', name: 'AI songs', about: 'Mark, skip or hide AI artists', key: 'aiMode', at: ['AI songs'], also: ['aiListMusic', 'aiListAis'], acts: ['aiMode'],
       lastKey: 'am-ai-mode', rows: box => { buildAiSettings(box, true); }, forget: () => aiForget(),
-      cover: [
-      '........................',
-      '..........AAAA..........',
-      '..........AAAA..........',
-      '...........ll...........',
-      '...........ll...........',
-      '........................',
-      '.....llllllllllllll.....',
-      '....llllllllllllllll....',
-      '....llddddddddddddll....',
-      '....llddddddddddddll....',
-      '..ddllddAAAddAAAddlldd..',
-      '..ddllddAAAddAAAddlldd..',
-      '..ddllddAAAddAAAddlldd..',
-      '..ddllddddddddddddlldd..',
-      '..ddllddd######dddlldd..',
-      '....llddddddddddddll....',
-      '....llddddddddddddll....',
-      '....llllllllllllllll....',
-      '.....llllllllllllll.....',
-      '........................',
-      '........lll..lll........',
-      '........lll..lll........',
-      '........................',
-      '........................',
-    ] },
-    { id: 'equalizer', name: 'Equalizer', about: 'One dot to shape the sound', color: '#34c77b', key: 'eqOn', at: ['Sound', 'Equalizer'], also: ['eqX', 'eqY', 'eqFocus'], acts: ['eq'], rows: box => buildEqSettings(box, true),
-      cover: [
-      '........................',
-      '........................',
-      '....dd.....dd.....dd....',
-      '....dd.....dd.....dd....',
-      '....dd...######...dd....',
-      '....dd...######...dd....',
-      '....dd...######...dd....',
-      '....dd...llllll...dd....',
-      '....dd.....AA.....dd....',
-      '....dd.....AA...######..',
-      '....dd.....AA...######..',
-      '....dd.....AA...######..',
-      '..######...AA...llllll..',
-      '..######...AA.....AA....',
-      '..######...AA.....AA....',
-      '..llllll...AA.....AA....',
-      '....AA.....AA.....AA....',
-      '....AA.....AA.....AA....',
-      '....AA.....AA.....AA....',
-      '....AA.....AA.....AA....',
-      '....AA.....AA.....AA....',
-      '....AA.....AA.....AA....',
-      '........................',
-      '........................',
-    ] },
-    { id: 'spatial-sound', name: 'Spatial sound', about: 'A wider sound with a little room', color: '#b06cff', key: 'spatialOn', at: ['Sound', 'Spatial sound'], also: ['spatialWidth', 'spatialRoom'], acts: ['spatial'], rows: box => buildSpatialSettings(box, true),
-      cover: [
-      '........................',
-      '........................',
-      '.........######.........',
-      '.......##########.......',
-      '.....####......####.....',
-      '....###..........###....',
-      '....##............##....',
-      '...##..............##...',
-      '...##..............##...',
-      '..##................##..',
-      '..##................##..',
-      '..##........l.......##..',
-      '..AAAA......l.....AAAA..',
-      '..AAAa....l.l.l...aAAA..',
-      '..AAAa....l.l.l...aAAA..',
-      '..AAAa..l.l.l.l...aAAA..',
-      '..AAAa..l.l.l.l...aAAA..',
-      '..AAAa..l.l.l.l...aAAA..',
-      '..AAAa....l.l.l...aAAA..',
-      '..AAAa....l.l.l...aAAA..',
-      '..AAAA......l.....AAAA..',
-      '............l...........',
-      '........................',
-      '........................',
-    ] },
-    { id: 'crossfade', name: 'Crossfade', about: 'One song fades into the next (experimental)', color: '#ff5fa2', key: 'automix', at: ['Sound', 'Crossfade (experimental)'], also: ['automixLen'], acts: [],
-      cover: [
-      '........................',
-      '........................',
-      '........................',
-      '........................',
-      '........................',
-      '........................',
-      '..A..................#..',
-      '..AA................##..',
-      '..AA.A............#.##..',
-      '..AA.AA..........##.##..',
-      '..AA.AA..........##.##..',
-      '..AA.AA.A......#.##.##..',
-      '..AA.AA.AA....##.##.##..',
-      '..AA.AA.AA.A#.##.##.##..',
-      '..AA.AA.AA.A#.##.##.##..',
-      '..AA.AA.AA.A#.##.##.##..',
-      '..AA.AA.AA.A#.##.##.##..',
-      '..AA.AA.AA.A#.##.##.##..',
-      '..AA.AA.AA.A#.##.##.##..',
-      '..AA.AA.AA.A#.##.##.##..',
-      '..AA.AA.AA.A#.##.##.##..',
-      '..aa.aa.aa.aa.aa.aa.aa..',
-      '........................',
-      '........................',
-    ] },
-    { id: 'vinyl', name: 'Vinyl', about: 'The cover as a spinning record', color: '#fa586a', key: 'vinyl', at: ['Misc', 'Experimental'], also: ['vinylSpin'], acts: ['vinyl'],
-      cover: [
-      '........................',
-      '...................llll.',
-      '...................llll.',
-      '........dddddd.....llll.',
-      '......dddddddddd....##..',
-      '....ddddlllllldddd..##..',
-      '....ddllddddddlldd..##..',
-      '...ddldddlllldddldd.##..',
-      '..dddldllddddlldlddd##..',
-      '..ddlddldAAAAdlddldd##..',
-      '..ddldldAAAAAAdldldd##..',
-      '.ddlddldAAAAAAdlddl###..',
-      '.ddlddddAA##AAddddl##...',
-      '.ddlddldAAAAAAdld####...',
-      '..ddldldAAAAAAdld###....',
-      '..ddlddldAAAAdlddldd....',
-      '..dddldllddddlldlddd....',
-      '...ddldddlllldddldd.....',
-      '....ddllddddddlldd......',
-      '....ddddlllllldddd......',
-      '......dddddddddd........',
-      '........dddddd..........',
-      '........................',
-      '........................',
-    ] },
+      icon: 'M20 9V7c0-1.1-.9-2-2-2h-3c0-1.66-1.34-3-3-3S9 3.34 9 5H6c-1.1 0-2 .9-2 2v2c-1.66 0-3 1.34-3 3s1.34 3 3 3v4c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4c1.66 0 3-1.34 3-3s-1.34-3-3-3M7.5 11.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5S9.83 13 9 13s-1.5-.67-1.5-1.5M16 17H8v-2h8zm-1-4c-.83 0-1.5-.67-1.5-1.5S14.17 10 15 10s1.5.67 1.5 1.5S15.83 13 15 13' },
+    { id: 'equalizer', name: 'Equalizer', about: 'XY pad, presets and a limiter', key: 'eqOn', at: ['Sound', 'Equalizer'], also: ['eqX', 'eqY', 'eqFocus'], acts: ['eq'], rows: box => buildEqSettings(box, true),
+      icon: 'M6 13c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1m0 4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1m0-8c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1m-3 .5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5M6 5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1m15 5.5c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5M14 7c.55 0 1-.45 1-1s-.45-1-1-1-1 .45-1 1 .45 1 1 1m0-3.5c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5m-11 10c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5m7 7c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5m0-17c.28 0 .5-.22.5-.5s-.22-.5-.5-.5-.5.22-.5.5.22.5.5.5M10 7c.55 0 1-.45 1-1s-.45-1-1-1-1 .45-1 1 .45 1 1 1m0 5.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5m8 .5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1m0 4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1m0-8c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1m0-4c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1m3 8.5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5M14 17c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1m0 3.5c-.28 0-.5.22-.5.5s.22.5.5.5.5-.22.5-.5-.22-.5-.5-.5m-4-12c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5m0 8.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1m4-4.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5m0-4c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5' },
+    { id: 'spatial-sound', name: 'Spatial sound', about: 'Stereo width and reverb', key: 'spatialOn', at: ['Sound', 'Spatial sound'], also: ['spatialWidth', 'spatialRoom'], acts: ['spatial'], rows: box => buildSpatialSettings(box, true),
+      icon: 'M12 3a9 9 0 0 0-9 9v7c0 1.1.9 2 2 2h4v-8H5v-1c0-3.87 3.13-7 7-7s7 3.13 7 7v1h-4v8h4c1.1 0 2-.9 2-2v-7a9 9 0 0 0-9-9' },
+    { id: 'crossfade', name: 'Crossfade', about: '3 to 12 s overlap between songs (experimental)', key: 'automix', at: ['Sound', 'Crossfade (experimental)'], also: ['automixLen', 'automixAlbum', 'automixLoop'], acts: [],
+      icon: 'M12 6.26a3 5.74 0 1 0 0 11.48 3 5.74 0 1 0 0-11.48zM9.04 16.87c-.33.08-.68.13-1.04.13-2.76 0-5-2.24-5-5s2.24-5 5-5c.36 0 .71.05 1.04.13.39-.56.88-1.12 1.49-1.63C9.75 5.19 8.9 5 8 5c-3.86 0-7 3.14-7 7s3.14 7 7 7c.9 0 1.75-.19 2.53-.5-.61-.51-1.1-1.07-1.49-1.63M16 5c-.9 0-1.75.19-2.53.5.61.51 1.1 1.07 1.49 1.63.33-.08.68-.13 1.04-.13 2.76 0 5 2.24 5 5s-2.24 5-5 5c-.36 0-.71-.05-1.04-.13-.39.56-.88 1.12-1.49 1.63.78.31 1.63.5 2.53.5 3.86 0 7-3.14 7-7s-3.14-7-7-7' },
+    { id: 'vinyl', name: 'Vinyl', about: 'Spinning record on the player page', key: 'vinyl', at: ['Misc', 'Experimental'], also: ['vinylSpin'], acts: ['vinyl'],
+      icon: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m0 14.5c-2.49 0-4.5-2.01-4.5-4.5S9.51 7.5 12 7.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5m0-5.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1' },
   ];
   const FEAT_KEY = 'am-plugin:';
   // from what is stored: at the start, and after an import
@@ -11904,6 +11804,7 @@ const r1ytm = (() => {
   // the listeners are guarded (plugins.js): one that fails never stops the others or the loop
   const apiTell = (name, data) => { for (const fn of [...apiOn[name]]) fn(data); };
   const syncApi = () => {
+    apiRanges.forEach(r => r.show());                                // plugins.js: a part of the song on the progress line
     apiButtons.forEach(b => b.show());                                // plugins.js: buttons that are on / off
     if (!Object.values(apiOn).some(l => l.size)) { apiWas = null; return; }
     if (mixAd()) return;                                              // an ad is not a song
@@ -11962,9 +11863,9 @@ const r1ytm = (() => {
      undoes it. rows(box): its options; returns what shows the switch in them, or nothing (then they are built again).
      null: it has none now */
   const plugItems = () => [
-    ...FEATURES.map(f => ({ id: f.id, name: f.name, about: f.about, color: f.color, cover: f.cover, error: '', here: !f.gone, on: featOn(f), fixed: !managerIds,
+    ...FEATURES.map(f => ({ id: f.id, name: f.name, about: f.about, icon: f.icon, error: '', here: !f.gone, on: featOn(f), fixed: !managerIds,
       rows: f.gone || f.off ? null : box => (f.rows || featRows)(box, f), turn: on => featTurn(f, on), remove: () => featDelete(f) })),
-    ...[...plugins.values()].map(p => ({ id: p.id, name: p.name, about: p.about, color: p.color, cover: p.cover, error: p.error,
+    ...[...plugins.values()].map(p => ({ id: p.id, name: p.name, about: p.about, icon: p.icon, error: p.error,
       here: pluginHere(p), on: !!p.run, fixed: !managerIds || !(p.shipped || managerIds.has(p.id)),
       rows: p.run && p.run.options ? box => { addedRows(p, box); } : null, turn: on => switchPlugin(p, on), remove: () => deletePlugin(p) })),
   ];
@@ -11984,22 +11885,14 @@ const r1ytm = (() => {
     }
   };
 
-  const coverSvg = rows => {
-    const s = svgEl('svg', { viewBox: `0 0 ${rows[0].length} ${rows.length}`, 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' });
-    rows.forEach((row, y) => {
-      for (const m of row.matchAll(/([^.])\1*/g)) svgEl('rect', { x: m.index, y, width: m[0].length, height: 1, style: 'fill: ' + COVER_COLORS[m[1]] }, s);
-    });
-    return s;
-  };
   // the cover: always a square, so it can grow and shrink into any other place of it
   const plugCover = (x, parent) => {
     const c = el('span', 'am-pc', parent);
     c.dataset.plug = x.id;
-    c.append(x.cover ? coverSvg(x.cover) : svg(P_PLUGIN));
+    c.append(svg(x.icon));
     return c;
   };
   const plugPaint = (n, x) => {
-    n.style.setProperty('--plug', x.color);
     n.classList.toggle('am-on', x.on);
   };
 
@@ -12045,7 +11938,6 @@ const r1ytm = (() => {
     }
     const browse = el('button', 'am-pr am-pr-main', list);
     el('span', 'am-pc', browse).append(svg(P_PLUGIN));
-    browse.style.setProperty('--plug', '#fa586a');
     const bt = el('span', 'am-pr-text am-pr-grow', browse);
     el('span', 'am-pt-name', bt).textContent = 'Browse plugins';
     el('span', 'am-pt-sub', bt).textContent = managerIds ? 'In r1ytm Plugins' : 'Get r1ytm Plugins on GitHub';
@@ -12266,9 +12158,8 @@ const r1ytm = (() => {
 
     .am-pc { position: relative; display: grid; place-items: center; box-sizing: border-box; aspect-ratio: 1; border-radius: 20%; transform-origin: 0 0;
       background: rgb(255 255 255 / .07); transition: background .3s, scale .4s var(--spring); }
-    .am-pc > svg { width: 72%; height: 72%; fill: var(--plug); filter: saturate(.15) brightness(.72); transition: filter .3s; }
-    .am-on .am-pc, .am-pr .am-pc { background: color-mix(in srgb, var(--plug) 26%, #17171a); }
-    .am-on .am-pc > svg, .am-pr .am-pc > svg { filter: none; }
+    .am-pc > svg { width: 44%; height: 44%; fill: #fff; opacity: .4; transition: opacity .3s; }
+    .am-on .am-pc > svg, .am-pr .am-pc > svg { opacity: 1; }
     .am-pc.am-fly { z-index: 2; }
 
     .am-plug-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; margin-bottom: 22px; }
@@ -12410,8 +12301,9 @@ const r1ytm = (() => {
   // a text that can also be a function giving one
   const apiText = (run, v, what) => typeof v === 'function' ? guard(run, what, v) : typeof v === 'string' && v ? () => v : apiFail(`${what} must be a text`);
   // one of the bar's own icons by name ('heart'), or an SVG path on a 24 x 24 grid
-  const apiIcon = icon => svg(icon === undefined ? P_PLUGIN : typeof icon !== 'string' ? apiFail('icon must be a text')
+  const apiPath = icon => (icon === undefined ? P_PLUGIN : typeof icon !== 'string' ? apiFail('icon must be a text')
     : Object.hasOwn(P, icon) ? P[icon] : /^\s*[Mm][\s\d.,+-]/.test(icon) ? icon : apiFail(`no icon called "${icon}". Icons: ${Object.keys(P).join(', ')}, or an SVG path`));
+  const apiIcon = icon => svg(apiPath(icon));
 
   /* menu items: in the bar's 3-dot menu and in every song / album / playlist / artist menu, in a group of their own */
   const API_KINDS = ['song', 'album', 'playlist', 'artist'];
@@ -12428,6 +12320,87 @@ const r1ytm = (() => {
 
   /* buttons in the bar, before the volume */
   const apiButtons = new Set();
+
+  /* a part of the song on the progress line: two lines, A and B, that can be dragged, and the part from A to B
+     lit. With A after B that is A to the end of the song, and its start to B */
+  const apiRanges = new Set();
+  const RANGE_GAP = 1;                                        // seconds: closer than that, one goes to the other side
+  const makeRange = (read, change, color, loop) => {
+    const box = el('div', 'am-range', track), parts = [el('div', 'am-range-part', box), el('div', 'am-range-part', box)];
+    box.style.setProperty('--plug', color);
+    let at = null, held = -1;
+    const draw = () => {
+      const dur = apiPlayer.duration;
+      box.hidden = !at || !dur;
+      if (box.hidden) return;
+      const pos = at.map(t => clamp(t / dur, 0, 1) * 100);
+      const over = at[0] > at[1], lit = over ? [[0, pos[1]], [pos[0], 100]] : [pos, [0, 0]];
+      parts.forEach((n, i) => { n.style.left = lit[i][0] + '%'; n.style.width = lit[i][1] - lit[i][0] + '%'; });
+      ends.forEach((n, i) => {
+        n.style.left = pos[i] + '%';
+        n.classList.toggle('am-range-r', over ? !i : !!i);   // the right one
+        n.dataset.time = mmss(at[i]);
+        n.setAttribute('aria-valuemax', String(Math.round(dur)));
+        n.setAttribute('aria-valuenow', String(Math.round(at[i])));
+        n.setAttribute('aria-valuetext', mmss(at[i]));
+      });
+    };
+    const move = (i, t) => {
+      const dur = apiPlayer.duration, other = at[1 - i], to = clamp(t, 0, dur);
+      // on the other one: past it, in the direction of the move
+      const past = other + RANGE_GAP * (to > at[i] ? 1 : -1), back = other - RANGE_GAP * (to > at[i] ? 1 : -1);
+      at[i] = Math.abs(to - other) >= RANGE_GAP ? to : past >= 0 && past <= dur ? past : back;
+      draw();
+    };
+    const ends = ['A', 'B'].map((name, i) => {
+      const n = el('button', 'am-range-end', box);
+      n.textContent = name;
+      n.setAttribute('role', 'slider');
+      n.setAttribute('aria-label', name === 'A' ? 'A, the start' : 'B, the end');
+      n.setAttribute('aria-valuemin', '0');
+      n.addEventListener('pointerdown', e => {
+        e.stopPropagation();                                 // not a seek
+        if (e.button !== 0 || !at) return;
+        held = i;
+        n.setPointerCapture(e.pointerId);
+        n.classList.add('am-held');
+      });
+      n.addEventListener('pointermove', e => { if (held === i) { e.stopPropagation(); move(i, trackPos(e) * apiPlayer.duration); } });
+      const drop = e => {
+        if (held !== i) return;
+        e.stopPropagation();
+        held = -1;
+        n.classList.remove('am-held');
+        if (at) change([...at]);
+      };
+      n.addEventListener('pointerup', drop);
+      n.addEventListener('pointercancel', drop);
+      n.addEventListener('click', e => e.stopPropagation());
+      n.addEventListener('keydown', e => {
+        const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+        if (!by || !at) return;
+        e.preventDefault();
+        e.stopPropagation();
+        move(i, at[i] + by);
+        change([...at]);
+      });
+      return n;
+    });
+    const one = {
+      // [A, B] when this is a loop (automix.js); not while one is dragged
+      get loop() { return loop ? at : null; },
+      get held() { return held >= 0; },
+      show() {
+        const r = read();
+        if (!Array.isArray(r)) { at = null; held = -1; } else if (held < 0) at = [Number(r[0]) || 0, Number(r[1]) || 0];
+        draw();
+      },
+      off() { apiRanges.delete(one); box.remove(); },
+    };
+    apiRanges.add(one);
+    one.show();
+    return one;
+  };
   const apiButtonsH = () => apiButtons.size * 34;             // the room they take in an upright bar (bar-position.js)
 
   /* a key as people write it ('Alt+Shift+X') as the combination keys.js keeps ('Alt+Shift+KeyX') */
@@ -12560,6 +12533,17 @@ const r1ytm = (() => {
           // sideFallback: a side bar that had no room for it may fit again (bar-position.js)
           return apiKeep(run, () => { apiButtons.delete(one); b.remove(); sideFallback = 0; });
         },
+        // a part of the song on the progress line, with an A and a B to drag. range(): [from, to] in seconds (from can be
+        // after to: the end and the start of the song), or null for
+        // none (asked again 4 times a second); change([from, to]): the user moved one.
+        // loop: true: the song goes back from the end of it, so no crossfade into the next song, and one into its start if
+        // the user wants that (Sound > Crossfade in A-B loops). The plugin still jumps itself when none came
+        addRange(d) {
+          apiDef(d, 'bar.addRange()');
+          const one = makeRange(guard(run, 'range()', apiFn(d.range, 'range')), guard(run, 'range change()', apiFn(d.change, 'change')), p ? p.color : '#fa586a', !!d.loop);
+          kickState();
+          return apiKeep(run, () => one.off());
+        },
       }),
       commands: Object.freeze({
         // in the command palette and on the Shortcuts page (where its key can be changed)
@@ -12591,7 +12575,7 @@ const r1ytm = (() => {
   };
 
   /* the plugins */
-  const plugins = new Map();                                 // id -> { id, name, about, color, cover, start, shipped, saved, run (null: off), error }
+  const plugins = new Map();                                 // id -> { id, name, about, color, icon, start, shipped, saved, run (null: off), error }
   const startPlugin = p => {
     if (p.run) return;
     const run = p.run = newRun(p);
@@ -12646,15 +12630,6 @@ const r1ytm = (() => {
     };
   };
   const pluginOf = id => plugins.get(id) || apiFail(`no plugin called "${id}"`);
-  // the cover on the shelf: rows of the same length, one letter per pixel
-  const COVER_COLORS = { '#': '#f5f4ef', A: 'var(--plug)', a: 'color-mix(in srgb, var(--plug) 60%, black)', l: '#8b939c', d: '#5b636b' };
-  const readCover = c => {
-    if (c === undefined) return null;
-    if (!Array.isArray(c) || !c.length || c.length > 32 || c.some(r => typeof r !== 'string' || !/^[#Aald.]{1,32}$/.test(r) || r.length !== c[0].length)) {
-      apiFail('cover must be up to 32 rows of the same length (up to 32), made of # A a l d and .');
-    }
-    return [...c];
-  };
   // adding an id again replaces that plugin (a new version pasted in the console, for example)
   const addPlugin = (d, shipped) => {
     apiDef(d, 'plugins.add()');
@@ -12662,7 +12637,7 @@ const r1ytm = (() => {
     if (featOf(d.id)) apiFail(`"${d.id}" is one of r1ytm's own plugins: use another id`);
     if (d.color !== undefined && !/^#[0-9a-f]{6}$/i.test(d.color)) apiFail("color must be '#rrggbb'");
     if (shipped && plugins.has(d.id)) return () => {};       // a script already added its own version of it
-    const p = { id: d.id, name: String(d.name || d.id), about: String(d.about || ''), color: d.color || '#fa586a', cover: readCover(d.cover),
+    const p = { id: d.id, name: String(d.name || d.id), about: String(d.about || ''), color: d.color || '#fa586a', icon: apiPath(d.icon),
       start: apiFn(d.start, 'start'), shipped, saved: null, run: null, error: '' };
     p.saved = pluginSavedFor(p);
     const old = plugins.get(p.id);
@@ -12731,7 +12706,7 @@ const r1ytm = (() => {
   r1ytm.on('song', s => console.log(s))    also play, pause, time
   r1ytm.settings.set('barPos', 'Left')     also get, reset, list
   r1ytm.run('lyrics')                      r1ytm.actions() lists every action
-  r1ytm.menu.add({ label, run })           also bar.addButton, commands.add, css, toast
+  r1ytm.menu.add({ label, run })           also bar.addButton, bar.addRange, commands.add, css, toast
   r1ytm.plugins.add({ id, name, start })   a plugin: can be turned off, has settings and storage
 Guide: https://r1ftzy.github.io/projects/r1ytm/api`);
     },
@@ -12754,53 +12729,52 @@ Guide: https://r1ftzy.github.io/projects/r1ytm/api`);
 r1ytm.plugins.add({
   id: 'ab-loop',
   name: 'A-B loop',
-  about: 'Repeat part of a song',
+  about: 'Repeat a section',
   color: '#61dafb',
-  cover: [
-    '........................',
-    '...............A........',
-    '...............AA.......',
-    '...............AAA......',
-    '....AAAAAAAAAAAAAAA.....',
-    '....AAAAAAAAAAAAAAA.....',
-    '....AA.........AAA......',
-    '....AA.........AA.......',
-    '....AA.........A........',
-    '....AA..##...###........',
-    '....AA.#..#..#..#.......',
-    '....AA.####..###........',
-    '.......#..#..#..#.AA....',
-    '.......#..#..###..AA....',
-    '..................AA....',
-    '........A.........AA....',
-    '.......AA.........AA....',
-    '......AAA.........AA....',
-    '.....AAAAAAAAAAAAAAA....',
-    '.....AAAAAAAAAAAAAAA....',
-    '......AAA...............',
-    '.......AA...............',
-    '........A...............',
-    '........................',
-  ],
+  icon: 'M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z',
   start(r1) {
-    let a = null, b = null;
-    const clear = () => { a = b = null; };
+    const JUMP = 3;                     // seconds: more at once is a seek, not the song playing on
+    let loop = null, last = 0;          // loop: [A, B] in seconds. A after B: A to the end, then the start to B
+    const over = () => loop[0] > loop[1];
+    const inside = t => (over() ? t >= loop[0] - 0.5 || t <= loop[1] : t >= loop[0] - 0.5 && t <= loop[1]);
+    const go = t => { last = t; r1.player.seek(t); };
 
-    function press() {
-      const now = r1.player.time;
-      if (a === null) a = now;
-      else if (b === null && now > a) b = now;
-      else clear();
+    // one click: A is here, B a little further (in a long song more, so the two are apart on the line). Again: no loop
+    function toggle() {
+      if (loop) { loop = null; return; }
+      const { time, duration } = r1.player;
+      if (!duration) return;
+      const b = Math.min(duration, time + Math.max(10, duration / 20));
+      loop = [Math.max(0, Math.min(time, b - 2)), b];
+      last = time;
     }
 
-    const label = () => (a === null ? 'Loop: mark the start' : b === null ? 'Loop: mark the end' : 'Loop: clear');
-    r1.bar.addButton({ icon: 'repeat', label, active: () => a !== null, run: press });
-    r1.commands.add({ id: 'mark', label: 'A-B loop: next step', key: 'Alt+Shift+R', run: press });
-
-    r1.on('time', ({ time }) => {
-      if (b !== null && time >= b) r1.player.seek(a);
+    r1.bar.addButton({
+      icon: 'M3 4h5v2H5v12h3v2H3zM16 4h5v16h-5v-2h3V6h-3zM11 8h2v8h-2z',
+      label: () => (loop ? 'Stop the loop' : 'Loop a part'),
+      active: () => !!loop,
+      run: toggle,
     });
-    r1.on('song', clear);
+    r1.commands.add({ id: 'mark', label: 'A-B loop: start or stop', key: 'Alt+Shift+R', run: toggle });
+    r1.bar.addRange({
+      loop: true,
+      range: () => loop,
+      change(next) {
+        loop = next;
+        if (!inside(r1.player.time)) go(Math.min(loop[0], r1.player.duration - 1));
+      },
+    });
+
+    r1.on('time', ({ time, duration }) => {
+      if (!loop) return;
+      // the user went somewhere else in the song: the loop is over
+      if (Math.abs(time - last) > JUMP && !inside(time)) { loop = null; return; }
+      last = time;
+      const end = duration - 0.6;       // back before the next song starts
+      if (time >= end) go(over() ? 0 : loop[0]);
+      else if (time >= loop[1] && !(over() && inside(time))) go(loop[0] < end ? loop[0] : 0);
+    });
+    r1.on('song', () => { loop = null; });
   },
 });
 })();
@@ -12810,34 +12784,9 @@ r1ytm.plugins.add({
 r1ytm.plugins.add({
   id: 'trash-bin',
   name: 'Trash bin',
-  about: 'Never play a song again',
+  about: 'Skip songs for good',
   color: '#e84a5f',
-  cover: [
-    '........................',
-    '........................',
-    '..........#######.......',
-    '..........#######.......',
-    '..........#.....#.......',
-    '..........#.....#.......',
-    '........###...###.......',
-    '........###...###.......',
-    '........................',
-    '........................',
-    '..........AAAA..........',
-    '....AAAAAAAAAAAAAAAA....',
-    '....AAAAAAAAAAAAAAAA....',
-    '....aaaaaaaaaaaaaaaa....',
-    '.....lldlldlldlldll.....',
-    '.....lldlldlldlldll.....',
-    '.....lldlldlldlldll.....',
-    '.....lldlldlldlldll.....',
-    '.....lldlldlldlldll.....',
-    '.....lldlldlldlldll.....',
-    '.....lldlldlldlldll.....',
-    '.....lldlldlldlldll.....',
-    '......dddddddddddd......',
-    '........................',
-  ],
+  icon: 'M4.27 3 3 4.27l9 9v.28c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4v-1.73L19.73 21 21 19.73zM14 7h4V3h-6v5.18l2 2z',
   start(r1) {
     const songs = () => r1.storage.get('songs', {});
     const binned = id => id in songs();

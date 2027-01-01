@@ -16,8 +16,7 @@ body:
           about: 'What it does, in a few words',
           version: '1.0.0',
           author: 'Your name',
-          color: '#61dafb',
-          // cover: [ ... ] pixel art, optional
+          icon: 'M4 18l8.5-6L4 6zm9-12v12l8.5-6z',   // SVG path, 24 x 24
 
           start(r1) {
             r1.bar.addButton({

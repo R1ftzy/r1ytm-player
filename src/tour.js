@@ -195,7 +195,7 @@
 
     // the visualiser in parts of a few rows each, side by side in the settings: each part fits on screen
     { id: 'visualiser', since: '2.0.0', ch: 'Visualiser', title: 'Visualiser',
-      text: 'The music dances out of the bar. Pick a style.',
+      text: 'Audio visualiser on the player bar. Pick a style.',
       when: () => featHere('visualiser'),
       set: { cat: 'Visualiser', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
       try: { text: 'Turn it on', done: () => !!settings.visualiser } },
@@ -284,7 +284,7 @@
       set: { cat: 'AI songs' } },
 
     { id: 'zen', since: '1.6.0', ch: 'Zen', title: 'Zen mode',
-      text: () => 'Just the song, full screen' + (tourKey('zen') ? '. Or press ' + tourKey('zen') : '') + '. In the tour it never locks.',
+      text: () => 'Fullscreen player' + (tourKey('zen') ? '. Or press ' + tourKey('zen') : '') + '. In the tour it never locks.',
       when: () => featOn(featOf('zen')),
       target: () => [tourGuide('Zen')], side: 'right',
       auto: true, try: { text: 'Click Zen', done: () => !!zenEl } },
@@ -303,7 +303,8 @@
       set: { cat: 'Zen' } },
 
     { id: 'plugins', since: '2.0.0', ch: 'More', title: 'Plugins',
-      text: "Turn on what you like, and get more made by others.",
+      text: () => (managerIds ? 'Turn them on and off here, and get more with Browse plugins.' : 'Turn them on and off here. To add more, get the r1ytm Plugins extension.') +
+        ' Plugins made by other users run at your own risk.',
       set: { cat: 'Plugins' } },
     { id: 'keys', since: '1.9.4', ch: 'More', title: 'Shortcuts',
       text: () => (tourKey('palette') ? tourKey('palette') + ' does anything. ' : '') + 'Set your own keys here.',

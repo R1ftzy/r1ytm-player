@@ -245,6 +245,27 @@
     .am-fill { position: absolute; left: 0; top: 3px; height: 3px; width: 0; border-radius: 2px;
       background: rgb(255 255 255 / .75); }
     .am-track { touch-action: none; }
+    /* A and B of a plugin (plugins.js: makeRange) */
+    .am-range { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+    .am-range[hidden] { display: none; }
+    .am-range-part { position: absolute; top: 1px; height: 7px; border-radius: 2px; background: var(--plug); opacity: .45; }
+    .am-range-end { all: unset; box-sizing: border-box; position: absolute; top: 50%; width: 18px; height: 26px; translate: -14px -50%; pointer-events: auto; cursor: ew-resize; touch-action: none;
+      color: #0b0b0d; font-size: 0; }
+    .am-range-r { translate: -4px -50%; }        /* each reaches outwards: close together they can still be taken */
+    .am-range-end::before { content: ""; position: absolute; left: 14px; top: 4px; bottom: 4px; width: 3px; translate: -50% 0; border-radius: 2px; background: var(--plug); box-shadow: 0 0 0 1.5px rgb(0 0 0 / .45);
+      transition: scale .25s cubic-bezier(.3, 1.5, .5, 1); }
+    .am-range-r::before { left: 4px; }
+    .am-range-end::after { content: "A"; position: absolute; right: 2.5px; bottom: calc(100% - 3px); min-width: 15px; box-sizing: border-box; padding: 0 4px; border-radius: 5px;
+      background: var(--plug); font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; white-space: nowrap; }
+    .am-range-r::after { right: auto; left: 2.5px; }
+    .am-range-end + .am-range-end::after { content: "B"; }
+    .am-range-end:is(:hover, .am-held, :focus-visible)::before { scale: 1.35 1.15; }
+    .am-range-end:is(.am-held, :focus-visible)::after { content: "A  " attr(data-time); }
+    .am-range-end + .am-range-end:is(.am-held, :focus-visible)::after { content: "B  " attr(data-time); }
+    .am-range-end.am-held { z-index: 1; }
+    /* a side bar's strip is cut at its top: the letters are under the line there, with room for them */
+    .am-fly .am-track:has(> .am-range:not([hidden])) { margin-bottom: 22px; }
+    .am-fly .am-range-end::after { bottom: auto; top: calc(100% - 4px); }
 
     /* easy progress bar: thicker with a knob while pointed at or dragged; a slightly taller (invisible) hover area */
     html.am-easy-track .am-track::after { content: ""; position: absolute; inset: -4px 0 -2px; }

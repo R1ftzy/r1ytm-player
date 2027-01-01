@@ -65,8 +65,9 @@
   // a text that can also be a function giving one
   const apiText = (run, v, what) => typeof v === 'function' ? guard(run, what, v) : typeof v === 'string' && v ? () => v : apiFail(`${what} must be a text`);
   // one of the bar's own icons by name ('heart'), or an SVG path on a 24 x 24 grid
-  const apiIcon = icon => svg(icon === undefined ? P_PLUGIN : typeof icon !== 'string' ? apiFail('icon must be a text')
+  const apiPath = icon => (icon === undefined ? P_PLUGIN : typeof icon !== 'string' ? apiFail('icon must be a text')
     : Object.hasOwn(P, icon) ? P[icon] : /^\s*[Mm][\s\d.,+-]/.test(icon) ? icon : apiFail(`no icon called "${icon}". Icons: ${Object.keys(P).join(', ')}, or an SVG path`));
+  const apiIcon = icon => svg(apiPath(icon));
 
   /* menu items: in the bar's 3-dot menu and in every song / album / playlist / artist menu, in a group of their own */
   const API_KINDS = ['song', 'album', 'playlist', 'artist'];
@@ -83,6 +84,87 @@
 
   /* buttons in the bar, before the volume */
   const apiButtons = new Set();
+
+  /* a part of the song on the progress line: two lines, A and B, that can be dragged, and the part from A to B
+     lit. With A after B that is A to the end of the song, and its start to B */
+  const apiRanges = new Set();
+  const RANGE_GAP = 1;                                        // seconds: closer than that, one goes to the other side
+  const makeRange = (read, change, color, loop) => {
+    const box = el('div', 'am-range', track), parts = [el('div', 'am-range-part', box), el('div', 'am-range-part', box)];
+    box.style.setProperty('--plug', color);
+    let at = null, held = -1;
+    const draw = () => {
+      const dur = apiPlayer.duration;
+      box.hidden = !at || !dur;
+      if (box.hidden) return;
+      const pos = at.map(t => clamp(t / dur, 0, 1) * 100);
+      const over = at[0] > at[1], lit = over ? [[0, pos[1]], [pos[0], 100]] : [pos, [0, 0]];
+      parts.forEach((n, i) => { n.style.left = lit[i][0] + '%'; n.style.width = lit[i][1] - lit[i][0] + '%'; });
+      ends.forEach((n, i) => {
+        n.style.left = pos[i] + '%';
+        n.classList.toggle('am-range-r', over ? !i : !!i);   // the right one
+        n.dataset.time = mmss(at[i]);
+        n.setAttribute('aria-valuemax', String(Math.round(dur)));
+        n.setAttribute('aria-valuenow', String(Math.round(at[i])));
+        n.setAttribute('aria-valuetext', mmss(at[i]));
+      });
+    };
+    const move = (i, t) => {
+      const dur = apiPlayer.duration, other = at[1 - i], to = clamp(t, 0, dur);
+      // on the other one: past it, in the direction of the move
+      const past = other + RANGE_GAP * (to > at[i] ? 1 : -1), back = other - RANGE_GAP * (to > at[i] ? 1 : -1);
+      at[i] = Math.abs(to - other) >= RANGE_GAP ? to : past >= 0 && past <= dur ? past : back;
+      draw();
+    };
+    const ends = ['A', 'B'].map((name, i) => {
+      const n = el('button', 'am-range-end', box);
+      n.textContent = name;
+      n.setAttribute('role', 'slider');
+      n.setAttribute('aria-label', name === 'A' ? 'A, the start' : 'B, the end');
+      n.setAttribute('aria-valuemin', '0');
+      n.addEventListener('pointerdown', e => {
+        e.stopPropagation();                                 // not a seek
+        if (e.button !== 0 || !at) return;
+        held = i;
+        n.setPointerCapture(e.pointerId);
+        n.classList.add('am-held');
+      });
+      n.addEventListener('pointermove', e => { if (held === i) { e.stopPropagation(); move(i, trackPos(e) * apiPlayer.duration); } });
+      const drop = e => {
+        if (held !== i) return;
+        e.stopPropagation();
+        held = -1;
+        n.classList.remove('am-held');
+        if (at) change([...at]);
+      };
+      n.addEventListener('pointerup', drop);
+      n.addEventListener('pointercancel', drop);
+      n.addEventListener('click', e => e.stopPropagation());
+      n.addEventListener('keydown', e => {
+        const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+        if (!by || !at) return;
+        e.preventDefault();
+        e.stopPropagation();
+        move(i, at[i] + by);
+        change([...at]);
+      });
+      return n;
+    });
+    const one = {
+      // [A, B] when this is a loop (automix.js); not while one is dragged
+      get loop() { return loop ? at : null; },
+      get held() { return held >= 0; },
+      show() {
+        const r = read();
+        if (!Array.isArray(r)) { at = null; held = -1; } else if (held < 0) at = [Number(r[0]) || 0, Number(r[1]) || 0];
+        draw();
+      },
+      off() { apiRanges.delete(one); box.remove(); },
+    };
+    apiRanges.add(one);
+    one.show();
+    return one;
+  };
   const apiButtonsH = () => apiButtons.size * 34;             // the room they take in an upright bar (bar-position.js)
 
   /* a key as people write it ('Alt+Shift+X') as the combination keys.js keeps ('Alt+Shift+KeyX') */
@@ -215,6 +297,17 @@
           // sideFallback: a side bar that had no room for it may fit again (bar-position.js)
           return apiKeep(run, () => { apiButtons.delete(one); b.remove(); sideFallback = 0; });
         },
+        // a part of the song on the progress line, with an A and a B to drag. range(): [from, to] in seconds (from can be
+        // after to: the end and the start of the song), or null for
+        // none (asked again 4 times a second); change([from, to]): the user moved one.
+        // loop: true: the song goes back from the end of it, so no crossfade into the next song, and one into its start if
+        // the user wants that (Sound > Crossfade in A-B loops). The plugin still jumps itself when none came
+        addRange(d) {
+          apiDef(d, 'bar.addRange()');
+          const one = makeRange(guard(run, 'range()', apiFn(d.range, 'range')), guard(run, 'range change()', apiFn(d.change, 'change')), p ? p.color : '#fa586a', !!d.loop);
+          kickState();
+          return apiKeep(run, () => one.off());
+        },
       }),
       commands: Object.freeze({
         // in the command palette and on the Shortcuts page (where its key can be changed)
@@ -246,7 +339,7 @@
   };
 
   /* the plugins */
-  const plugins = new Map();                                 // id -> { id, name, about, color, cover, start, shipped, saved, run (null: off), error }
+  const plugins = new Map();                                 // id -> { id, name, about, color, icon, start, shipped, saved, run (null: off), error }
   const startPlugin = p => {
     if (p.run) return;
     const run = p.run = newRun(p);
@@ -301,15 +394,6 @@
     };
   };
   const pluginOf = id => plugins.get(id) || apiFail(`no plugin called "${id}"`);
-  // the cover on the shelf: rows of the same length, one letter per pixel
-  const COVER_COLORS = { '#': '#f5f4ef', A: 'var(--plug)', a: 'color-mix(in srgb, var(--plug) 60%, black)', l: '#8b939c', d: '#5b636b' };
-  const readCover = c => {
-    if (c === undefined) return null;
-    if (!Array.isArray(c) || !c.length || c.length > 32 || c.some(r => typeof r !== 'string' || !/^[#Aald.]{1,32}$/.test(r) || r.length !== c[0].length)) {
-      apiFail('cover must be up to 32 rows of the same length (up to 32), made of # A a l d and .');
-    }
-    return [...c];
-  };
   // adding an id again replaces that plugin (a new version pasted in the console, for example)
   const addPlugin = (d, shipped) => {
     apiDef(d, 'plugins.add()');
@@ -317,7 +401,7 @@
     if (featOf(d.id)) apiFail(`"${d.id}" is one of r1ytm's own plugins: use another id`);
     if (d.color !== undefined && !/^#[0-9a-f]{6}$/i.test(d.color)) apiFail("color must be '#rrggbb'");
     if (shipped && plugins.has(d.id)) return () => {};       // a script already added its own version of it
-    const p = { id: d.id, name: String(d.name || d.id), about: String(d.about || ''), color: d.color || '#fa586a', cover: readCover(d.cover),
+    const p = { id: d.id, name: String(d.name || d.id), about: String(d.about || ''), color: d.color || '#fa586a', icon: apiPath(d.icon),
       start: apiFn(d.start, 'start'), shipped, saved: null, run: null, error: '' };
     p.saved = pluginSavedFor(p);
     const old = plugins.get(p.id);
@@ -386,7 +470,7 @@
   r1ytm.on('song', s => console.log(s))    also play, pause, time
   r1ytm.settings.set('barPos', 'Left')     also get, reset, list
   r1ytm.run('lyrics')                      r1ytm.actions() lists every action
-  r1ytm.menu.add({ label, run })           also bar.addButton, commands.add, css, toast
+  r1ytm.menu.add({ label, run })           also bar.addButton, bar.addRange, commands.add, css, toast
   r1ytm.plugins.add({ id, name, start })   a plugin: can be turned off, has settings and storage
 Guide: https://r1ftzy.github.io/projects/r1ytm/api`);
     },

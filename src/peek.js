@@ -45,14 +45,16 @@
     const thumbs = (d.thumbnail && d.thumbnail.thumbnails) || [];
     return { title: runText(d.title), sub: runText(d.shortBylineText || d.longBylineText), img: thumbs.length ? thumbs[thumbs.length - 1].url : '' };
   };
-  const nextSong = () => {
-    const items = queueItems();
+  const queueAt = items => {
     // the row playing now: the one with the speaker icon (play state playing / paused); else the video playing now;
     // YTM's "selected" mark last (it can stay on another row, e.g. the one the queue was started from)
     const vid = curVideoId();
     let i = items.findIndex(n => /^(playing|paused|loading)$/.test(n.getAttribute('play-button-state') || ''));
     if (i < 0 && vid) i = items.findIndex(n => n.data.videoId === vid);
-    if (i < 0) i = items.findIndex(n => n.hasAttribute('selected'));
+    return i < 0 ? items.findIndex(n => n.hasAttribute('selected')) : i;
+  };
+  const nextSong = () => {
+    const items = queueItems(), i = queueAt(items);
     if (i < 0) return null;
     if (rep.classList.contains('am-one')) return Object.assign(itemInfo(items[i]), { head: 'Repeat one' });
     if (i + 1 < items.length) return Object.assign(itemInfo(items[i + 1]), { head: 'Up next' });
